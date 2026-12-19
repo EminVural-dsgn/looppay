@@ -793,9 +793,20 @@ export default function LoopPayPage() {
         ]);
         if (chain !== monadTestnet.id) throw new Error("Yanlış RPC ağı.");
         if (!code || code === "0x") throw new Error("Bu adreste sözleşme kodu bulunamadı.");
-        const [cash, discount, minted, eligible] = await rpc.readContract({
+        const quoteCall = {
           address: contractAddress, abi: LOOP_PAY_ABI, functionName: "getQuote",
-          args: [signer, m.id, wantCredit], account: signer,
+          args: [signer, m.id, wantCredit],
+        } as const;
+        // getQuote takes the customer explicitly and does not depend on msg.sender.
+        const [cash, discount, minted, eligible] = await rpc.readContract({
+          ...quoteCall, account: signer,
+        }).catch(async (error: unknown) => {
+          if (!/no data|zero data/i.test(extractRevertReason(error))) throw error;
+          const [quote] = await rpc.multicall({
+            multicallAddress: "0xcA11bde05977b3631167028862bE2a173976CA11",
+            allowFailure: false, contracts: [quoteCall],
+          });
+          return quote;
         });
         const redeem = wantCredit && eligible;
         if (cash <= BigInt(0) || cash + discount !== m.itemPrice ||
@@ -1367,7 +1378,7 @@ export default function LoopPayPage() {
                 LoopPay
               </span>
               <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] font-medium text-zinc-400">
-                Monad • 10143 • R2
+                Monad • 10143 • R3
               </span>
             </div>
           </div>
