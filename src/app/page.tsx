@@ -119,7 +119,7 @@ interface AiChatMessage {
 
 type ActiveTab = "pos" | "network" | "analytics";
 
-const STORAGE_CONTRACT_KEY = "looppay_contract_address_v2";
+const STORAGE_CONTRACT_KEY = "looppay_contract_address_v3";
 
 const EMPTY_CUSTOMER: CustomerLoopData = {
   creditBalance: BigInt(0),
@@ -276,19 +276,19 @@ export default function LoopPayPage() {
   const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
 
   useEffect(() => {
-    if (isAddress(ENV_CONTRACT_ADDRESS)) {
-      setContractAddress(ENV_CONTRACT_ADDRESS as Address);
-      setManualAddressInput(ENV_CONTRACT_ADDRESS);
-      return;
-    }
     try {
       const saved = window.localStorage.getItem(STORAGE_CONTRACT_KEY);
       if (saved && isAddress(saved)) {
         setContractAddress(saved as Address);
         setManualAddressInput(saved);
+        return;
       }
     } catch {
       // ignore
+    }
+    if (isAddress(ENV_CONTRACT_ADDRESS)) {
+      setContractAddress(ENV_CONTRACT_ADDRESS as Address);
+      setManualAddressInput(ENV_CONTRACT_ADDRESS);
     }
   }, []);
 
@@ -555,12 +555,10 @@ export default function LoopPayPage() {
       });
 
       setTxStage("chain");
-      const t0 = performance.now();
       const receipt = await publicClient.waitForTransactionReceipt({
         hash,
         pollingInterval: 400,
       });
-      const elapsed = Math.round(performance.now() - t0);
 
       if (!receipt.contractAddress) {
         throw new Error("Kontrat adresi alınamadı.");
@@ -570,16 +568,37 @@ export default function LoopPayPage() {
       window.localStorage.setItem(STORAGE_CONTRACT_KEY, deployedAddr);
       setContractAddress(deployedAddr);
       setManualAddressInput(deployedAddr);
-      setLastLatencyMs(elapsed);
+      setLastReceipt(null);
+      setSameShopRevertProof(null);
+      setAiMessages([]);
+      setLastLatencyMs(null);
 
-      setFeedback({
-        type: "success",
-        title: "Kontrat yüklendi",
-        detail: deployedAddr,
-        txHash: hash,
-        latencyMs: elapsed,
+      // Automatically bootstrap the 3 merchants so the new contract is immediately ready
+      setTxStage("wallet");
+      const baseWei = parseEther(bootstrapPriceMon.trim() || "0.2");
+      const merchantTreasury: Address =
+        isAddress(friendAddress) && friendAddress.toLowerCase() !== signer.toLowerCase()
+          ? (friendAddress as Address)
+          : ("0x000000000000000000000000000000000000C0FE" as Address);
+
+      const bootHash = await client.writeContract({
+        address: deployedAddr,
+        abi: LOOP_PAY_ABI,
+        functionName: "bootstrapKayseriTrio",
+        args: [merchantTreasury, merchantTreasury, merchantTreasury, baseWei],
+        account: signer,
+        chain: monadTestnet,
+        gas: BigInt(1200000),
       });
 
+      setTxStage("chain");
+      await publicClient.waitForTransactionReceipt({
+        hash: bootHash,
+        pollingInterval: 400,
+      });
+
+      setSelectedMerchantId("1");
+      setFeedback(null);
       await fetchChainState(deployedAddr, signer);
     } catch (err) {
       setFeedback({
