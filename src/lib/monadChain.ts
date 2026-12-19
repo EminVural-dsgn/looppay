@@ -7,8 +7,10 @@ import {
   http,
 } from "viem";
 
-export const MONAD_RPC_URL =
-  process.env.NEXT_PUBLIC_RPC_URL || "https://testnet-rpc.monad.xyz";
+// Fast zero-429 primary RPC + official Monad Testnet RPC fallback with strict 4s timeout
+export const PRIMARY_RPC_URL =
+  process.env.NEXT_PUBLIC_RPC_URL || "https://monad-testnet.drpc.org";
+export const BACKUP_RPC_URL = "https://testnet-rpc.monad.xyz";
 
 export const MONAD_EXPLORER_URL = "https://testnet.monadscan.com";
 
@@ -28,7 +30,7 @@ export const monadTestnet = defineChain({
   },
   rpcUrls: {
     default: {
-      http: [MONAD_RPC_URL],
+      http: [PRIMARY_RPC_URL, BACKUP_RPC_URL],
     },
   },
   blockExplorers: {
@@ -42,17 +44,19 @@ export const monadTestnet = defineChain({
 
 export const publicClient = createPublicClient({
   chain: monadTestnet,
-  pollingInterval: 450,
+  pollingInterval: 400,
   transport: fallback([
-    http(MONAD_RPC_URL, {
-      batch: { wait: 35 },
-      retryCount: 5,
-      retryDelay: 350,
+    http(PRIMARY_RPC_URL, {
+      batch: { wait: 25 },
+      timeout: 4500,
+      retryCount: 2,
+      retryDelay: 250,
     }),
-    http("https://rpc.testnet.monad.xyz", {
-      batch: { wait: 35 },
-      retryCount: 4,
-      retryDelay: 400,
+    http(BACKUP_RPC_URL, {
+      batch: { wait: 25 },
+      timeout: 4500,
+      retryCount: 2,
+      retryDelay: 300,
     }),
   ]),
 });
@@ -98,7 +102,7 @@ export async function ensureMonadTestnet(ethereum: EIP1193Provider): Promise<voi
               symbol: "MON",
               decimals: 18,
             },
-            rpcUrls: [MONAD_RPC_URL],
+            rpcUrls: [BACKUP_RPC_URL, PRIMARY_RPC_URL],
             blockExplorerUrls: [MONAD_EXPLORER_URL],
           },
         ],
@@ -141,6 +145,7 @@ export function extractRevertReason(err: unknown): string {
           l.includes("reverted") ||
           l.includes("reason:") ||
           l.includes("Yetersiz") ||
+          l.includes("zaten olusturuldu") ||
           l.includes("Esnaf")
       );
       if (reasonLine) return reasonLine.trim();
