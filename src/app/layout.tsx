@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
 });
 
@@ -13,9 +13,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LoopPay — Yerel Esnaf Ortak Likidite & POS Protokolü",
+  title: "LoopPay — Monad POS & Ortak Havuz",
   description:
-    "Monad üzerinde tamamlayıcı işletmeleri ortak likidite ve Jackpot havuzunda birleştiren POS ödeme protokolü.",
+    "Yerel işletmeleri Monad üzerinde ortak likidite ve Jackpot havuzunda birleştiren akıllı POS ödeme ağı.",
 };
 
 export default function RootLayout({
@@ -26,7 +26,7 @@ export default function RootLayout({
   return (
     <html lang="tr" className="dark">
       <body
-        className={`${inter.variable} ${jetbrains.variable} antialiased selection:bg-[#5266eb]/35 selection:text-[#ffffff]`}
+        className={`${jakarta.variable} ${jetbrains.variable} antialiased selection:bg-white/20 selection:text-white`}
       >
         {children}
       </body>

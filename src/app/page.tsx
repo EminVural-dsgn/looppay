@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createWalletClient,
   custom,
@@ -10,20 +10,31 @@ import {
   type Hex,
 } from "viem";
 import {
-  AlertCircle,
+  AlertTriangle,
   ArrowRight,
-  Check,
+  Award,
+  BarChart3,
+  Bot,
+  CheckCircle2,
   Coffee,
   Copy,
+  CreditCard,
   ExternalLink,
   Film,
+  Gift,
   Lock,
-  Plus,
+  PlusCircle,
+  Receipt,
   RefreshCw,
+  Repeat,
   Send,
+  ShieldAlert,
+  ShieldCheck,
   Store,
+  TrendingUp,
   Utensils,
   Wallet,
+  Wifi,
 } from "lucide-react";
 import { LOOP_PAY_ABI, LOOP_PAY_BYTECODE } from "@/lib/loopPayArtifact";
 import {
@@ -78,6 +89,7 @@ interface OnChainActivity {
 
 interface DigitalReceipt {
   merchantName: string;
+  category: string;
   menuItem: string;
   paidMon: string;
   savedMon: string;
@@ -121,8 +133,88 @@ const EMPTY_CUSTOMER: CustomerLoopData = {
   totalCheckouts: BigInt(0),
 };
 
+function JackpotConfetti({ burstId }: { burstId: number }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (burstId === 0) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const palette = ["#ffffff", "#34d399", "#fbbf24", "#e4e4e7", "#a7f3d0"];
+    const pieces = Array.from({ length: 140 }, (_, idx) => {
+      const fromLeft = idx % 2 === 0;
+      return {
+        x: fromLeft ? canvas.width * 0.18 : canvas.width * 0.82,
+        y: canvas.height * 0.25,
+        vx: (fromLeft ? 1 : -1) * (3 + Math.random() * 9) + (Math.random() - 0.5) * 4,
+        vy: -(8 + Math.random() * 11),
+        w: 6 + Math.random() * 6,
+        h: 4 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.22,
+        color: palette[idx % palette.length],
+        opacity: 1,
+      };
+    });
+
+    let frameId = 0;
+    const start = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      let alive = false;
+      for (const p of pieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.28;
+        p.vx *= 0.99;
+        p.rot += p.vRot;
+        if (elapsed > 3000) {
+          p.opacity = Math.max(0, 1 - (elapsed - 3000) / 1500);
+        }
+        if (p.y < canvas.height + 40 && p.opacity > 0) {
+          alive = true;
+          ctx.save();
+          ctx.globalAlpha = p.opacity;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+      }
+
+      if (alive && elapsed < 4600) {
+        frameId = window.requestAnimationFrame(tick);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [burstId]);
+
+  if (burstId === 0) return null;
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none fixed inset-0 z-50 h-full w-full"
+    />
+  );
+}
+
 export default function LoopPayPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("pos");
+  const [confettiBurstId, setConfettiBurstId] = useState<number>(0);
 
   // Wallet & chain state
   const [account, setAccount] = useState<Address | null>(null);
@@ -136,7 +228,7 @@ export default function LoopPayPage() {
   const [manualAddressInput, setManualAddressInput] = useState<string>(ENV_CONTRACT_ADDRESS);
   const [isDeploying, setIsDeploying] = useState<boolean>(false);
 
-  // Live 100% On-Chain State
+  // Live On-Chain State
   const [merchants, setMerchants] = useState<OnChainMerchant[]>([]);
   const [selectedMerchantId, setSelectedMerchantId] = useState<string>("1");
   const [customer, setCustomer] = useState<CustomerLoopData>(EMPTY_CUSTOMER);
@@ -157,7 +249,6 @@ export default function LoopPayPage() {
   const [isLoadingChain, setIsLoadingChain] = useState<boolean>(false);
 
   const [bootstrapPriceMon, setBootstrapPriceMon] = useState<string>("0.2");
-
   const [lastReceipt, setLastReceipt] = useState<DigitalReceipt | null>(null);
   const [sameShopRevertProof, setSameShopRevertProof] = useState<{
     merchantId: string;
@@ -314,7 +405,7 @@ export default function LoopPayPage() {
       } catch (err) {
         setFeedback({
           type: "error",
-          title: "Monad Testnet okuma hatası",
+          title: "Ağ okuma hatası",
           detail: extractRevertReason(err),
         });
       } finally {
@@ -413,7 +504,7 @@ export default function LoopPayPage() {
     } catch (err) {
       setFeedback({
         type: "error",
-        title: "Cüzdan bağlantısı başarısız",
+        title: "Cüzdan bağlanamadı",
         detail: extractRevertReason(err),
       });
       return null;
@@ -484,7 +575,7 @@ export default function LoopPayPage() {
       setFeedback({
         type: "success",
         title: "Kontrat yüklendi",
-        detail: `Kontrat Adresi: ${deployedAddr}`,
+        detail: deployedAddr,
         txHash: hash,
         latencyMs: elapsed,
       });
@@ -493,7 +584,7 @@ export default function LoopPayPage() {
     } catch (err) {
       setFeedback({
         type: "error",
-        title: "Kontrat yükleme hatası",
+        title: "Kontrat yüklenemedi",
         detail: extractRevertReason(err),
       });
     } finally {
@@ -509,7 +600,7 @@ export default function LoopPayPage() {
       setFeedback({
         type: "error",
         title: "Geçersiz kontrat adresi",
-        detail: "0x ile başlayan 42 karakterlik geçerli bir adres girin.",
+        detail: "0x ile başlayan 42 karakterlik adres girin.",
       });
       return;
     }
@@ -550,8 +641,8 @@ export default function LoopPayPage() {
       setSelectedMerchantId("1");
       setFeedback({
         type: "success",
-        title: "Esnaf ağı başlatıldı",
-        detail: "Kahve Evi, Sinema ve Restoran POS terminalleri aktif.",
+        title: "3'lü Esnaf Ağı Başlatıldı",
+        detail: "Kahve Evi, Sinema ve Restoran aktif.",
         txHash: hash,
         latencyMs: elapsed,
       });
@@ -560,7 +651,7 @@ export default function LoopPayPage() {
     } catch (err) {
       setFeedback({
         type: "error",
-        title: "Başlatma hatası",
+        title: "Başlatma başarısız",
         detail: extractRevertReason(err),
       });
     } finally {
@@ -592,7 +683,7 @@ export default function LoopPayPage() {
       });
       setFeedback({
         type: "error",
-        title: "Kontrat aynı işletmede kredi kullanımını reddetti",
+        title: "Kontrat aynı dükkânda kredi kullanımını engelledi",
         detail: reason,
       });
     } finally {
@@ -605,6 +696,7 @@ export default function LoopPayPage() {
     try {
       setBusyAction(`pay-${m.id.toString()}`);
       setTxStage("wallet");
+      const prevCompletedLoops = customer.completedLoops;
       const { client, signer } = await getReadyWalletClient();
 
       const [cashRequired, discountApplied, creditToMint, canRedeem] =
@@ -665,31 +757,49 @@ export default function LoopPayPage() {
         throw new Error("İşlem zincirde revert oldu.");
       }
 
+      // Check updated completedLoops directly from chain to guarantee confetti trigger
+      let jackpotTriggered = willCompleteFullLoop;
+      try {
+        const updatedCustomer = await publicClient.readContract({
+          address: contractAddress,
+          abi: LOOP_PAY_ABI,
+          functionName: "getCustomerState",
+          args: [signer],
+        });
+        if (updatedCustomer[5] > prevCompletedLoops) {
+          jackpotTriggered = true;
+        }
+      } catch {
+        // fallback to willCompleteFullLoop
+      }
+
       setLastLatencyMs(elapsed);
 
       setLastReceipt({
         merchantName: m.name,
+        category: m.category,
         menuItem: m.menuItem,
         paidMon: formatMon(finalPayable),
         savedMon: formatMon(finalDiscount),
         mintedCreditMon: formatMon(creditToMint),
-        completedFullLoop: willCompleteFullLoop,
+        completedFullLoop: jackpotTriggered,
         latencyMs: elapsed,
         txHash: hash,
       });
 
-      if (willCompleteFullLoop) {
+      if (jackpotTriggered) {
+        setConfettiBurstId((prev) => prev + 1);
         setFeedback({
           type: "success",
-          title: `3/3 Tam Tur tamamlandı — Jackpot ödülü dağıtıldı`,
-          detail: `${m.name} ödemesi onaylandı. Jackpot havuzundan cüzdanınıza nakit ödül ve 3 esnafa bonus aktarıldı.`,
+          title: `3/3 Tam Tur Jackpot Tamamlandı!`,
+          detail: `${m.name} ödemesi onaylandı. Jackpot ödülü cüzdanınıza ve 3 esnafa otomatik dağıtıldı.`,
           txHash: hash,
           latencyMs: elapsed,
         });
       } else {
         setFeedback({
           type: "success",
-          title: `Ödeme onaylandı — +${formatMon(creditToMint)} MON kredi tanımlandı`,
+          title: `Ödeme Onaylandı • +${formatMon(creditToMint)} MON Kredi`,
           detail: `${m.name} kasasına ${formatMon(finalPayable)} MON ödendi.`,
           txHash: hash,
           latencyMs: elapsed,
@@ -747,8 +857,8 @@ export default function LoopPayPage() {
       setLastLatencyMs(elapsed);
       setFeedback({
         type: "success",
-        title: "Kredi aktarıldı",
-        detail: `${formatMon(amount)} MON kredi ${shortAddr(target)} adresine gönderildi.`,
+        title: "Kredi Gönderildi",
+        detail: `${formatMon(amount)} MON kredi ${shortAddr(target)} adresine aktarıldı.`,
         txHash: hash,
         latencyMs: elapsed,
       });
@@ -806,8 +916,8 @@ export default function LoopPayPage() {
       setLastLatencyMs(elapsed);
       setFeedback({
         type: "success",
-        title: `${newMName} ağa eklendi`,
-        detail: "Yeni işletme POS listesine kaydedildi.",
+        title: `${newMName} Eklendi`,
+        detail: `Yeni işletme ağa kaydedildi.`,
         txHash: hash,
         latencyMs: elapsed,
       });
@@ -852,15 +962,12 @@ export default function LoopPayPage() {
       const elapsed = Math.round(performance.now() - t0);
 
       setLastLatencyMs(elapsed);
-
       setFeedback({
         type: "success",
         title: isCurrentlyBoosted
-          ? `${m.name} standart %25 oranına döndü`
-          : `${m.name} %40 boş saat kampanyasını aktif etti`,
-        detail: isCurrentlyBoosted
-          ? "Havuz katkısı normale döndü."
-          : "Müşteri kredisi ve Jackpot katkısı +%60 artırıldı.",
+          ? `${m.name} Normal Orana (%25) Döndü`
+          : `${m.name} Happy-Hour (%40) Aktif`,
+        detail: `Havuz katkı oranı güncellendi.`,
         txHash: hash,
         latencyMs: elapsed,
       });
@@ -910,7 +1017,7 @@ export default function LoopPayPage() {
       ? merchantMap[customer.lastCreditMerchantId.toString()]
       : undefined;
 
-  // Smart Destination-Aware LoopAI Assistant
+  // Smart Turkish Intent-Aware LoopAI (reads live on-chain state)
   const generateSmartAiReply = useCallback(
     (rawPrompt: string): AiChatMessage => {
       const q = rawPrompt
@@ -928,8 +1035,8 @@ export default function LoopPayPage() {
         return {
           id,
           role: "ai",
-          title: "Esnaf ağı bekleniyor",
-          text: "Önce 3'lü esnaf ağını başlatın; ardından canlı bakiye ve havuz oranlarına göre en uygun durağı seçebilirim.",
+          title: "Esnaf Ağı Hazır Değil",
+          text: "Önce 3'lü esnaf ağını başlatın.",
         };
       }
 
@@ -940,15 +1047,13 @@ export default function LoopPayPage() {
         return {
           id,
           role: "ai",
-          title: "Kredi transferi",
+          title: "Kredi Transferi",
           text:
             customer.creditBalance > BigInt(0)
-              ? `Cüzdanınızdaki ${formatMon(
-                  customer.creditBalance
-                )} MON aktif krediyi arkadaşınıza devredebilirsiniz.`
-              : "Şu an devredilebilir aktif krediniz bulunmuyor.",
+              ? `Cüzdanındaki ${formatMon(customer.creditBalance)} MON krediyi arkadaşına gönderebilirsin.`
+              : "Gönderilebilir kredin yok. Önce bir işletmeden alışveriş yap.",
           actionTab: "network",
-          actionLabel: "Transfer ekranına geç",
+          actionLabel: "Kredi Gönder Ekranına Geç →",
         };
       }
 
@@ -1007,14 +1112,10 @@ export default function LoopPayPage() {
           return {
             id,
             role: "ai",
-            title: `${targetMerchant.name} için kredi kilidi aktif`,
-            text: `Mevcut ${formatMon(
-              customer.creditBalance
-            )} MON krediniz bu işletmeden kazanıldığı için aynı yerde kullanılamaz. İndirim için ${
-              alternative.name
-            } önerilir.`,
+            title: `${targetMerchant.name} Kredi Kilidi`,
+            text: `Kredin bu işletmeden kazanıldığı için aynı yerde kullanılamaz. İndirim için ${alternative.name} kasasına geçebilirsin.`,
             actionMerchantId: alternative.id.toString(),
-            actionLabel: `${alternative.name} kasasına götür`,
+            actionLabel: `${alternative.name} Kasasına Geç →`,
           };
         }
 
@@ -1029,18 +1130,16 @@ export default function LoopPayPage() {
         return {
           id,
           role: "ai",
-          title: `Önerilen rota: ${targetMerchant.name}`,
+          title: `Önerilen Durak: ${targetMerchant.name}`,
           text: `${
             hasCredit
-              ? `${creditOriginMerchant?.name || "Önceki duraktan"} gelen ${formatMon(
-                  discount
-                )} MON indiriminiz düşer, kasada ${formatMon(netPay)} MON ödersiniz.`
-              : `Kasada ${formatMon(targetMerchant.itemPrice)} MON ödeyerek döngüyü başlatırsınız.`
-          } Sonraki durak için +${formatMon(nextCredit)} MON yeni kredi üretilir.${
-            willCompleteLoop ? " Bu ödeme 3/3 Jackpot ödülünü anında tetikler." : ""
+              ? `${formatMon(discount)} MON indirimle kasada ${formatMon(netPay)} MON ödersin`
+              : `Kasada ${formatMon(targetMerchant.itemPrice)} MON ödeyerek döngüyü başlatırsın`
+          } ve +${formatMon(nextCredit)} MON yeni kredi kazanırsın.${
+            willCompleteLoop ? " Bu ödeme 3/3 Jackpot ödülünü de açar!" : ""
           }`,
           actionMerchantId: targetMerchant.id.toString(),
-          actionLabel: `${targetMerchant.name} kasasına götür`,
+          actionLabel: `${targetMerchant.name} Kasasına Götür →`,
         };
       }
 
@@ -1064,23 +1163,17 @@ export default function LoopPayPage() {
         id,
         role: "ai",
         title: isFinalStop
-          ? `Jackpot durağı: ${best.name}`
-          : `Önerilen sonraki durak: ${best.name}`,
+          ? `Son Durak: ${best.name} (3/3 Jackpot)`
+          : `Sıradaki Öneri: ${best.name}`,
         text:
           customer.creditBalance > BigInt(0)
-            ? `${formatMon(
-                customer.creditBalance
-              )} MON kredinizi ${best.name} kasasında indirim olarak kullanıp +${formatMon(
-                bestCredit
-              )} MON yeni kredi kazanabilirsiniz.`
-            : `${best.name} kasasında ilk harcamayla +${formatMon(
-                bestCredit
-              )} MON LoopKredi üretebilirsiniz.`,
+            ? `${formatMon(customer.creditBalance)} MON kredini burada indirim olarak kullanıp +${formatMon(bestCredit)} MON yeni kredi kazanabilirsin.`
+            : `${best.name} ile başlayıp +${formatMon(bestCredit)} MON kredi kazanabilirsin.`,
         actionMerchantId: best.id.toString(),
-        actionLabel: `${best.name} kasasına götür`,
+        actionLabel: `${best.name} Kasasına Götür →`,
       };
     },
-    [creditOriginMerchant, customer, merchants, visitedSet]
+    [customer, merchants, visitedSet]
   );
 
   const handleAskLoopAi = (promptText: string) => {
@@ -1092,13 +1185,13 @@ export default function LoopPayPage() {
       role: "user",
       text: clean,
     };
-    setAiMessages((prev) => [...prev.slice(-2), userMsg]);
+    setAiMessages((prev) => [...prev.slice(-3), userMsg]);
     setAiInput("");
     setAiThinking(true);
 
     setTimeout(() => {
       const reply = generateSmartAiReply(clean);
-      setAiMessages((prev) => [...prev.slice(-3), reply]);
+      setAiMessages((prev) => [...prev.slice(-4), reply]);
       setAiThinking(false);
     }, 220);
   };
@@ -1108,15 +1201,14 @@ export default function LoopPayPage() {
     [generateSmartAiReply]
   );
 
-  // Minimal line glyph icons in Ivory #ededf3 per Mercury DESIGN.md
-  const getCategoryIcon = (cat: string, className = "h-4 w-4") => {
+  const getCategoryIcon = (cat: string, className = "h-5 w-5") => {
     const lower = cat.toLowerCase();
-    if (lower.includes("kahve")) return <Coffee className={`${className} text-[#ededf3]`} />;
+    if (lower.includes("kahve")) return <Coffee className={`${className} text-zinc-200`} />;
     if (lower.includes("sinema") || lower.includes("film"))
-      return <Film className={`${className} text-[#ededf3]`} />;
+      return <Film className={`${className} text-zinc-200`} />;
     if (lower.includes("restoran") || lower.includes("yemek") || lower.includes("burger"))
-      return <Utensils className={`${className} text-[#ededf3]`} />;
-    return <Store className={`${className} text-[#ededf3]`} />;
+      return <Utensils className={`${className} text-zinc-200`} />;
+    return <Store className={`${className} text-zinc-200`} />;
   };
 
   const isWrongChain = chainId !== null && chainId !== monadTestnet.id;
@@ -1162,59 +1254,38 @@ export default function LoopPayPage() {
   }, [customer, selectedMerchant, visitedSet]);
 
   return (
-    <div className="min-h-screen bg-[#171721] pb-20 text-[#ededf3]">
-      {/* Mercury Transparent Frosted Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#171721]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-4">
-          {/* Brand Mark */}
+    <div className="min-h-screen pb-16 text-zinc-100">
+      <JackpotConfetti burstId={confettiBurstId} />
+
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090b]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full border border-[#ededf3]/30">
-              <div className="h-3 w-3 rounded-full bg-[#ededf3]" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-black">
+              <Repeat className="h-4 w-4" />
             </div>
-            <span className="mercury-heading text-[18px]">LoopPay</span>
-            <span className="rounded-full bg-[#272735] px-3 py-1 text-[12px] tracking-[0.01em] text-[#c3c3cc]">
-              Monad Testnet
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span className="text-base font-bold tracking-tight text-white">
+                LoopPay
+              </span>
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] font-medium text-zinc-400">
+                Monad • 10143
+              </span>
+            </div>
           </div>
 
-          {/* Center Navigation Pills */}
-          {contractAddress && (
-            <nav className="flex items-center gap-1 rounded-full bg-[#1e1e2a] p-1">
-              {(
-                [
-                  ["pos", "POS & Döngü"],
-                  ["network", "Transfer & Kayıt"],
-                  ["analytics", "Esnaf Kasaları"],
-                ] as const
-              ).map(([tabKey, label]) => (
-                <button
-                  key={tabKey}
-                  type="button"
-                  onClick={() => setActiveTab(tabKey)}
-                  className={`rounded-[40px] px-5 py-2 text-[14px] transition ${
-                    activeTab === tabKey
-                      ? "bg-[#272735] font-medium text-[#ededf3]"
-                      : "text-[#c3c3cc] hover:text-[#ededf3]"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </nav>
-          )}
-
-          {/* Right Controls */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {contractAddress && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center">
                 <a
                   href={`${MONAD_EXPLORER_URL}/address/${contractAddress}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mercury-btn-ghost flex items-center gap-1.5 px-4 py-2 text-[13px]"
+                  className="flex items-center gap-1.5 rounded-l-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-300 transition hover:border-white/25 hover:text-white"
                 >
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
                   <span className="font-mono">{shortAddr(contractAddress)}</span>
-                  <ExternalLink className="h-3 w-3 opacity-70" />
+                  <ExternalLink className="h-3 w-3 opacity-50" />
                 </a>
                 <button
                   type="button"
@@ -1227,30 +1298,43 @@ export default function LoopPayPage() {
                     });
                   }}
                   title="Kopyala"
-                  className="mercury-btn-ghost p-2"
+                  className="border border-l-0 border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-400 transition hover:bg-white/10 hover:text-white"
                 >
                   <Copy className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => fetchChainState()}
-                  disabled={isLoadingChain}
-                  title="Yenile"
-                  className="mercury-btn-ghost p-2 disabled:opacity-50"
+                  onClick={() => {
+                    window.localStorage.removeItem(STORAGE_CONTRACT_KEY);
+                    setContractAddress(null);
+                    setMerchants([]);
+                    setLastReceipt(null);
+                  }}
+                  className="rounded-r-xl border border-l-0 border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:bg-white/10 hover:text-white"
                 >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${isLoadingChain ? "animate-spin" : ""}`}
-                  />
+                  Değiştir
                 </button>
               </div>
             )}
 
+            {contractAddress && (
+              <button
+                onClick={() => fetchChainState()}
+                disabled={isLoadingChain}
+                className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-white/10 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isLoadingChain ? "animate-spin" : ""}`}
+                />
+                <span>Yenile</span>
+              </button>
+            )}
+
             {account ? (
-              <div className="flex items-center gap-2.5 rounded-[40px] bg-[#272735] px-4 py-2 text-[13px] text-[#ededf3]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#5266eb]" />
-                <span className="font-mono">{shortAddr(account)}</span>
-                <span className="text-[#c3c3cc]">·</span>
-                <span className="font-mono font-medium">
+              <div className="flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.05] px-3 py-1.5 text-xs text-white">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="font-mono font-medium">{shortAddr(account)}</span>
+                <span className="rounded-lg bg-black/50 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
                   {formatMon(walletBalance, 3)} MON
                 </span>
               </div>
@@ -1258,9 +1342,9 @@ export default function LoopPayPage() {
               <button
                 onClick={() => connectWallet()}
                 disabled={busyAction === "connect"}
-                className="mercury-btn-primary flex items-center gap-2 px-5 py-2.5 text-[14px] disabled:opacity-60"
+                className="flex items-center gap-2 rounded-xl bg-white px-4 py-1.5 text-xs font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-60"
               >
-                <Wallet className="h-4 w-4" />
+                <Wallet className="h-3.5 w-3.5" />
                 <span>{busyAction === "connect" ? "Bağlanıyor..." : "Cüzdan Bağla"}</span>
               </button>
             )}
@@ -1268,170 +1352,225 @@ export default function LoopPayPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1200px] space-y-6 px-6 pt-8">
-        {/* Wrong Chain Banner */}
+      <main className="mx-auto max-w-6xl space-y-5 px-4 pt-6">
+        {/* Wrong Chain Alert */}
         {isWrongChain && (
-          <div className="mercury-card flex flex-wrap items-center justify-between gap-4 p-5">
-            <div className="flex items-center gap-3 text-[14px] text-[#ededf3]">
-              <AlertCircle className="h-4 w-4 text-[#c3c3cc]" />
-              <span>İşlem yapmak için MetaMask ağını Monad Testnet (10143) olarak değiştirin.</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#141418] p-4 text-sm text-zinc-200">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+              <span>MetaMask farklı bir ağda. Monad Testnet (10143) ağına geçin.</span>
             </div>
             <button
               onClick={() => connectWallet()}
-              className="mercury-btn-primary px-5 py-2 text-[14px]"
+              className="rounded-xl bg-white px-4 py-1.5 text-xs font-semibold text-black hover:bg-zinc-200"
             >
-              Monad Testnet&apos;e Geç
+              Ağı Değiştir
             </button>
           </div>
         )}
 
-        {/* Quiet Status Notification */}
+        {/* Clean Minimal Feedback Banner */}
         {feedback && (
-          <div className="animate-fade mercury-card flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-            <div className="space-y-0.5">
-              <p className="text-[14px] font-medium text-[#ededf3]">{feedback.title}</p>
-              <p className="text-[13px] text-[#c3c3cc]">{feedback.detail}</p>
-            </div>
-            <div className="flex items-center gap-3">
-              {feedback.latencyMs !== undefined && (
-                <span className="rounded-full bg-[#272735] px-3.5 py-1 font-mono text-[12px] text-[#ededf3]">
-                  {feedback.latencyMs} ms
-                </span>
-              )}
-              {feedback.txHash && (
-                <a
-                  href={`${MONAD_EXPLORER_URL}/tx/${feedback.txHash}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mercury-btn-ghost flex items-center gap-1.5 px-4 py-1.5 text-[12px]"
+          <div
+            className={`animate-receipt rounded-2xl border p-3.5 ${
+              feedback.type === "success"
+                ? "border-emerald-500/30 bg-emerald-950/30 text-zinc-100"
+                : feedback.type === "error"
+                ? "border-rose-500/35 bg-rose-950/35 text-rose-100"
+                : "border-white/12 bg-[#141418] text-zinc-200"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                {feedback.type === "success" ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                ) : feedback.type === "error" ? (
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-zinc-400" />
+                )}
+                <div>
+                  <p className="text-xs font-semibold">{feedback.title}</p>
+                  <p className="text-[11px] text-zinc-400">{feedback.detail}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {feedback.latencyMs !== undefined && (
+                  <span className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-[11px] text-zinc-300">
+                    {feedback.latencyMs} ms
+                  </span>
+                )}
+                {feedback.txHash && (
+                  <a
+                    href={`${MONAD_EXPLORER_URL}/tx/${feedback.txHash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-black hover:bg-zinc-200"
+                  >
+                    <span> İşlem</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+                <button
+                  onClick={() => setFeedback(null)}
+                  className="px-1.5 py-0.5 text-xs text-zinc-500 hover:text-white"
                 >
-                  <span>Monadscan</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-              <button
-                onClick={() => setFeedback(null)}
-                className="text-[13px] text-[#c3c3cc] hover:text-[#ededf3]"
-              >
-                Kapat
-              </button>
+                  ✕
+                </button>
+              </div>
             </div>
           </div>
         )}
 
-        {/* JACKPOT HERO — Flat Graphite Card (#1e1e2a, 12px radius, 32px padding) */}
-        <section className="mercury-card p-8">
-          <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
-            <div className="space-y-3">
-              <p className="text-[12px] uppercase tracking-[0.08em] text-[#c3c3cc]">
-                3/3 Ortak Jackpot Havuzu
-              </p>
-              <div className="flex flex-wrap items-baseline gap-5">
-                <h1 className="mercury-heading font-mono text-[42px]">
+        {/* HERO: JACKPOT POOL & 3-STEP CIRCUIT */}
+        <section className="obsidian-card rounded-3xl p-5 sm:p-6">
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                <Award className="h-3.5 w-3.5 text-zinc-300" />
+                <span>3/3 Jackpot Havuzu</span>
+              </div>
+
+              <div className="flex flex-wrap items-baseline gap-3">
+                <span className="font-mono text-3xl font-bold tracking-tight text-white sm:text-4xl">
                   {formatMon(
                     customer.userRewardReserve > BigInt(0)
                       ? customer.userRewardReserve
                       : protocolStats.reservedJackpotPool
                   )}{" "}
-                  <span className="text-[24px] text-[#c3c3cc]">MON</span>
-                </h1>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="rounded-full bg-[#272735] px-4 py-1.5 font-mono text-[13px] text-[#ededf3]">
-                    Aktif Kredi: {formatMon(customer.creditBalance)} MON
+                  <span className="text-lg font-medium text-zinc-400">MON</span>
+                </span>
+
+                <span className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-xs text-emerald-300">
+                  Kredin: {formatMon(customer.creditBalance)} MON
+                </span>
+
+                {lastLatencyMs !== null && (
+                  <span className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-xs text-zinc-400">
+                    {lastLatencyMs} ms
                   </span>
-                  {lastLatencyMs !== null && (
-                    <span className="rounded-full bg-[#272735] px-3.5 py-1.5 font-mono text-[12px] text-[#c3c3cc]">
-                      Onay: {lastLatencyMs} ms
-                    </span>
-                  )}
-                </div>
+                )}
               </div>
-              <p className="max-w-xl text-[15px] leading-[1.5] text-[#c3c3cc]">
-                Üç farklı işletmeden alışveriş yaptığınızda biriken Jackpot havuzunun %67&apos;si anında cüzdanınıza nakit iade, %33&apos;ü ise üç işletmeye hız bonusu olarak otomatik ödenir.
+
+              <p className="text-xs text-zinc-400">
+                3 farklı esnaftan alışveriş yap; havuzun %67&apos;si cüzdanına nakit, %33&apos;ü 3 esnafa bonus yatar.
               </p>
             </div>
 
-            {/* Clean Monochrome 3-Step Progression */}
-            <div className="flex flex-wrap items-center gap-2">
+            {/* 3-Step Visual Circuit */}
+            <div className="relative flex items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#0b0b0e] px-4 py-3.5">
+              <svg
+                className="pointer-events-none absolute inset-x-8 top-1/2 h-2 -translate-y-1/2 overflow-visible"
+                width="84%"
+                height="8"
+              >
+                <line
+                  x1="0%"
+                  y1="4"
+                  x2="100%"
+                  y2="4"
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="1.5"
+                />
+                <line
+                  x1="0%"
+                  y1="4"
+                  x2="100%"
+                  y2="4"
+                  stroke="rgba(255,255,255,0.35)"
+                  strokeWidth="1.5"
+                  className="animate-flow-beam"
+                />
+              </svg>
+
               {[
-                { label: "01 Kahveci", idx: 0 },
-                { label: "02 Sinema", idx: 1 },
-                { label: "03 Restoran", idx: 2 },
-              ].map((step) => {
-                const done = Number(customer.currentLoopCount) > step.idx;
-                const current = Number(customer.currentLoopCount) === step.idx;
-                const linkedM = merchants[step.idx];
+                { label: "1. Kahveci", icon: Coffee, idx: 0 },
+                { label: "2. Sinema", icon: Film, idx: 1 },
+                { label: "3. Restoran", icon: Utensils, idx: 2 },
+              ].map((node) => {
+                const done = Number(customer.currentLoopCount) > node.idx;
+                const isNext = Number(customer.currentLoopCount) === node.idx;
+                const IconComp = node.icon;
+                const linkedM = merchants[node.idx];
 
                 return (
-                  <React.Fragment key={step.idx}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (linkedM) {
-                          setSelectedMerchantId(linkedM.id.toString());
-                          setActiveTab("pos");
-                        }
-                      }}
-                      className={`flex items-center gap-2 rounded-[40px] px-4 py-2.5 text-[13px] transition ${
-                        done
-                          ? "bg-[#272735] text-[#ededf3]"
-                          : current
-                          ? "border border-[#ededf3] text-[#ededf3]"
-                          : "border border-white/10 text-[#c3c3cc] hover:border-white/25"
-                      }`}
-                    >
-                      {done && <Check className="h-3.5 w-3.5 text-[#5266eb]" />}
-                      <span>{step.label}</span>
-                    </button>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#70707d]" />
-                  </React.Fragment>
+                  <button
+                    key={node.idx}
+                    type="button"
+                    onClick={() => {
+                      if (linkedM) {
+                        setSelectedMerchantId(linkedM.id.toString());
+                        setActiveTab("pos");
+                      }
+                    }}
+                    className={`relative z-10 flex min-w-[78px] flex-col items-center rounded-xl border px-2.5 py-2 text-center transition ${
+                      done
+                        ? "border-emerald-500/45 bg-[#0f1f18] text-emerald-200"
+                        : isNext
+                        ? "border-white bg-[#18181e] text-white"
+                        : "border-white/[0.08] bg-[#101014] text-zinc-500"
+                    }`}
+                  >
+                    <IconComp className="mb-1 h-4 w-4" />
+                    <span className="text-[11px] font-semibold">{node.label}</span>
+                    <span className="text-[9px] opacity-75">
+                      {done ? "✓ Tamam" : `${node.idx + 1}/3`}
+                    </span>
+                  </button>
                 );
               })}
 
               <div
-                className={`rounded-[40px] px-4 py-2.5 text-[13px] font-medium ${
+                className={`relative z-10 flex min-w-[78px] flex-col items-center rounded-xl border px-2.5 py-2 text-center ${
                   Number(customer.currentLoopCount) === 2
-                    ? "bg-[#5266eb] text-white"
-                    : "bg-[#272735] text-[#ededf3]"
+                    ? "border-emerald-400/60 bg-[#0f1f18] text-emerald-200"
+                    : "border-white/15 bg-[#15151a] text-zinc-200"
                 }`}
               >
-                Jackpot · {customer.completedLoops.toString()}x
+                <Award className="mb-1 h-4 w-4" />
+                <span className="text-[11px] font-semibold">Jackpot</span>
+                <span className="font-mono text-[9px] text-zinc-400">
+                  {customer.completedLoops.toString()}x Tur
+                </span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Contract Setup Card */}
+        {/* Contract Setup Card (only if user clicks Değiştir) */}
         {!contractAddress && (
-          <section className="mercury-card p-8">
-            <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-              <div className="space-y-1">
-                <h2 className="mercury-heading text-[24px]">Kontrat Kurulumu</h2>
-                <p className="text-[15px] text-[#c3c3cc]">
-                  Monad Testnet üzerinde yeni kontrat başlatın veya mevcut adresi bağlayın.
+          <section className="obsidian-card rounded-3xl p-6">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+              <div>
+                <h2 className="text-base font-bold text-white">
+                  LoopPay Kontrat Bağlantısı
+                </h2>
+                <p className="mt-0.5 text-xs text-zinc-400">
+                  Yeni kontrat yükleyin veya mevcut kontrat adresini girin.
                 </p>
               </div>
               <button
                 onClick={handleDeployContract}
                 disabled={isDeploying}
-                className="mercury-btn-primary px-6 py-3 text-[15px] disabled:opacity-60"
+                className="rounded-xl bg-white px-5 py-2.5 text-xs font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-60"
               >
-                {isDeploying ? "Yükleniyor..." : "Kontratı Yükle"}
+                {isDeploying ? "Yükleniyor..." : "Yeni Kontrat Deploy Et"}
               </button>
             </div>
-            <div className="mt-6 flex max-w-xl">
+            <div className="mt-4 flex flex-col gap-2 border-t border-white/10 pt-4 sm:flex-row">
               <input
                 type="text"
                 value={manualAddressInput}
                 onChange={(e) => setManualAddressInput(e.target.value)}
-                placeholder="Mevcut kontrat adresi (0x...)"
-                className="flex-1 rounded-l-[32px] border border-r-0 border-[#ededf3]/30 bg-transparent px-5 py-3 font-mono text-[14px] text-[#ededf3] placeholder:text-[#c3c3cc] focus:border-[#ededf3] focus:outline-none"
+                placeholder="0x..."
+                className="flex-1 rounded-xl border border-white/10 bg-black/50 px-3.5 py-2 font-mono text-xs text-white focus:border-white/40 focus:outline-none"
               />
               <button
                 onClick={handleAttachExistingContract}
-                className="mercury-btn-primary rounded-l-none rounded-r-[32px] px-6 py-3 text-[14px]"
+                className="rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white hover:bg-white/15"
               >
-                Bağla
+                Adresi Bağla
               </button>
             </div>
           </section>
@@ -1439,156 +1578,239 @@ export default function LoopPayPage() {
 
         {contractAddress && (
           <>
+            {/* Segmented Tab Bar */}
+            <div className="flex flex-wrap gap-1.5 rounded-2xl border border-white/[0.08] bg-[#111114] p-1.5">
+              <button
+                onClick={() => setActiveTab("pos")}
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                  activeTab === "pos"
+                    ? "bg-white text-black"
+                    : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
+                }`}
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                <span>POS & LoopAI</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("network")}
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                  activeTab === "network"
+                    ? "bg-white text-black"
+                    : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
+                }`}
+              >
+                <Gift className="h-3.5 w-3.5" />
+                <span>Kredi Gönder & Esnaf Ekle</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("analytics")}
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                  activeTab === "analytics"
+                    ? "bg-white text-black"
+                    : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5" />
+                <span>Esnaf Kasaları & Akış</span>
+              </button>
+            </div>
+
             {/* TAB 1: POS & LOOPAI */}
             {activeTab === "pos" && (
               <>
                 {merchants.length === 0 ? (
-                  <div className="mercury-card p-10 text-center">
-                    <h2 className="mercury-heading text-[28px]">
-                      Esnaf Koalisyonunu Başlatın
+                  <div className="obsidian-card rounded-3xl p-8 text-center">
+                    <Store className="mx-auto mb-3 h-7 w-7 text-zinc-300" />
+                    <h2 className="text-lg font-bold text-white">
+                      3&apos;lü Esnaf Ağını Başlatın
                     </h2>
-                    <p className="mx-auto mt-2 max-w-md text-[15px] text-[#c3c3cc]">
-                      Kayseri Kahve Evi, Erciyes Sinema ve Meydan Gurme Restoran işletmelerini tek işlemle zincire kaydedin.
+                    <p className="mx-auto mt-1 max-w-md text-xs text-zinc-400">
+                      Kahve Evi, Sinema ve Restoran kasalarını tek işlemle oluşturun.
                     </p>
-                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0.02"
-                        value={bootstrapPriceMon}
-                        onChange={(e) => setBootstrapPriceMon(e.target.value)}
-                        className="w-28 rounded-[32px] border border-[#ededf3]/30 bg-transparent px-4 py-2.5 text-center font-mono text-[14px] text-[#ededf3] focus:border-[#ededf3] focus:outline-none"
-                      />
+
+                    <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                      <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs">
+                        <span className="text-zinc-400">Fiyat (MON):</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0.02"
+                          value={bootstrapPriceMon}
+                          onChange={(e) => setBootstrapPriceMon(e.target.value)}
+                          className="w-16 rounded-lg border border-white/15 bg-white/5 px-2 py-1 font-mono text-white focus:outline-none"
+                        />
+                      </div>
+
                       <button
                         onClick={handleBootstrapTrio}
                         disabled={busyAction === "bootstrap"}
-                        className="mercury-btn-primary px-7 py-3 text-[15px] disabled:opacity-60"
+                        className="flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-60"
                       >
-                        {busyAction === "bootstrap"
-                          ? txStage === "wallet"
-                            ? "MetaMask onayı bekleniyor..."
-                            : "Zincire kaydediliyor..."
-                          : "Üçlü Esnaf Ağını Başlat"}
+                        <PlusCircle className="h-4 w-4" />
+                        <span>
+                          {busyAction === "bootstrap"
+                            ? txStage === "wallet"
+                              ? "MetaMask Onayı..."
+                              : "Zincire Yazılıyor..."
+                            : "Üçlüyü Başlat"}
+                        </span>
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div className="grid gap-6 lg:grid-cols-12">
-                    {/* LEFT 7 COLS: 3 Clean Graphite Cards + LoopAI */}
-                    <div className="space-y-6 lg:col-span-7">
-                      <div className="grid gap-4 sm:grid-cols-3">
-                        {merchants.map((m) => {
-                          const isSelected =
-                            selectedMerchant?.id.toString() === m.id.toString();
-                          const hasCredit = customer.creditBalance > BigInt(0);
-                          const isLockedOrigin =
-                            hasCredit && customer.lastCreditMerchantId === m.id;
-                          const isDiscountReady = hasCredit && !isLockedOrigin;
-                          const visitedHere = visitedSet.has(m.id.toString());
-                          const isHappyHour = Number(m.poolContributionBps) >= 3500;
-                          const mintedPreview =
-                            (((m.itemPrice * m.poolContributionBps) / BigInt(10000)) *
-                              BigInt(7000)) /
-                            BigInt(10000);
+                    {/* LEFT 7 COLS: MERCHANTS & LOOPAI */}
+                    <div className="space-y-5 lg:col-span-7">
+                      <div>
+                        <div className="mb-2.5 flex items-center justify-between">
+                          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                            İşletmeler
+                          </h2>
+                          <span className="text-[11px] text-zinc-500">
+                            {merchants.length} Aktif
+                          </span>
+                        </div>
 
-                          return (
-                            <div
-                              key={m.id.toString()}
-                              onClick={() => setSelectedMerchantId(m.id.toString())}
-                              role="button"
-                              tabIndex={0}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") setSelectedMerchantId(m.id.toString());
-                              }}
-                              className={`mercury-card flex cursor-pointer flex-col justify-between p-6 transition ${
-                                isSelected
-                                  ? "ring-1 ring-[#ededf3]"
-                                  : "hover:bg-[#222230]"
-                              }`}
-                            >
-                              <div className="space-y-4">
-                                <div className="flex items-center justify-between">
-                                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#272735]">
-                                    {getCategoryIcon(m.category)}
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          {merchants.map((m) => {
+                            const isSelected =
+                              selectedMerchant?.id.toString() === m.id.toString();
+                            const hasCredit = customer.creditBalance > BigInt(0);
+                            const isLockedOrigin =
+                              hasCredit && customer.lastCreditMerchantId === m.id;
+                            const isDiscountReady = hasCredit && !isLockedOrigin;
+                            const visitedHere = visitedSet.has(m.id.toString());
+                            const isJackpotStop =
+                              Number(customer.currentLoopCount) === 2 && !visitedHere;
+                            const isHappyHour = Number(m.poolContributionBps) >= 3500;
+                            const mintedPreview =
+                              (((m.itemPrice * m.poolContributionBps) / BigInt(10000)) *
+                                BigInt(7000)) /
+                              BigInt(10000);
+
+                            return (
+                              <button
+                                key={m.id.toString()}
+                                type="button"
+                                onClick={() => setSelectedMerchantId(m.id.toString())}
+                                className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
+                                  isSelected
+                                    ? "border-white bg-[#18181d]"
+                                    : "border-white/[0.08] bg-[#111114] hover:border-white/25"
+                                }`}
+                              >
+                                <div className="space-y-2.5">
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.05]">
+                                      {getCategoryIcon(m.category)}
+                                    </div>
+                                    {isHappyHour ? (
+                                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white">
+                                        %{(Number(m.poolContributionBps) / 100).toFixed(0)} Bonus
+                                      </span>
+                                    ) : isJackpotStop ? (
+                                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                        3/3 Jackpot
+                                      </span>
+                                    ) : isDiscountReady ? (
+                                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                        İndirim
+                                      </span>
+                                    ) : isLockedOrigin ? (
+                                      <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-zinc-400">
+                                        Kilitli
+                                      </span>
+                                    ) : visitedHere ? (
+                                      <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-zinc-300">
+                                        ✓ Gidildi
+                                      </span>
+                                    ) : null}
                                   </div>
-                                  <span className="rounded-full bg-[#272735] px-3 py-1 text-[11px] text-[#c3c3cc]">
-                                    {isHappyHour
-                                      ? "%40 Kampanya"
-                                      : isDiscountReady
-                                      ? "İndirim Hazır"
-                                      : isLockedOrigin
-                                      ? "Kilitli"
-                                      : visitedHere
-                                      ? "Gidildi"
-                                      : m.category}
-                                  </span>
+
+                                  <div>
+                                    <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+                                      {m.category}
+                                    </p>
+                                    <h3 className="mt-0.5 text-sm font-bold text-white">
+                                      {m.name}
+                                    </h3>
+                                    <p className="mt-0.5 line-clamp-1 text-[11px] text-zinc-400">
+                                      {m.menuItem}
+                                    </p>
+                                  </div>
                                 </div>
 
-                                <div>
-                                  <h3 className="mercury-heading text-[18px]">
-                                    {m.name}
-                                  </h3>
-                                  <p className="mt-1 line-clamp-1 text-[13px] text-[#c3c3cc]">
-                                    {m.menuItem}
-                                  </p>
-                                </div>
-                              </div>
+                                <div className="mt-3 space-y-2 border-t border-white/[0.07] pt-2.5">
+                                  <div className="flex items-baseline justify-between">
+                                    <span className="font-mono text-[10px] text-zinc-400">
+                                      +{formatMon(mintedPreview)} Kredi
+                                    </span>
+                                    <span className="font-mono text-xs font-bold text-white">
+                                      {formatMon(m.itemPrice)} MON
+                                    </span>
+                                  </div>
 
-                              <div className="mt-5 space-y-3 border-t border-white/[0.06] pt-4">
-                                <div className="flex items-baseline justify-between">
-                                  <span className="font-mono text-[12px] text-[#c3c3cc]">
-                                    +{formatMon(mintedPreview)} kredi
-                                  </span>
-                                  <span className="font-mono text-[15px] font-medium text-[#ededf3]">
-                                    {formatMon(m.itemPrice)} MON
-                                  </span>
+                                  <div
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (busyAction !== `hh-${m.id.toString()}`) {
+                                        handleToggleHappyHour(m);
+                                      }
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter" || e.key === " ") {
+                                        e.stopPropagation();
+                                        handleToggleHappyHour(m);
+                                      }
+                                    }}
+                                    className={`flex items-center justify-between rounded-lg border px-2 py-1 text-[10px] font-medium transition ${
+                                      isHappyHour
+                                        ? "border-white/30 bg-white/10 text-white"
+                                        : "border-white/[0.08] bg-white/[0.02] text-zinc-500 hover:border-white/20 hover:text-zinc-300"
+                                    }`}
+                                  >
+                                    <span>Happy Hour</span>
+                                    <span className="font-mono">
+                                      {busyAction === `hh-${m.id.toString()}`
+                                        ? "..."
+                                        : isHappyHour
+                                        ? "%40 Aktif"
+                                        : "%40 Aç"}
+                                    </span>
+                                  </div>
                                 </div>
-
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (busyAction !== `hh-${m.id.toString()}`) {
-                                      handleToggleHappyHour(m);
-                                    }
-                                  }}
-                                  className={`w-full rounded-[32px] py-1.5 text-[12px] transition ${
-                                    isHappyHour
-                                      ? "bg-[#ededf3] font-medium text-[#171721]"
-                                      : "bg-[#272735] text-[#c3c3cc] hover:text-[#ededf3]"
-                                  }`}
-                                >
-                                  {busyAction === `hh-${m.id.toString()}`
-                                    ? "Güncelleniyor..."
-                                    : isHappyHour
-                                    ? "Boş Saat %40 Aktif (Kapat)"
-                                    : "Boş Saat %40 Kampanyası Aç"}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
 
-                      {/* Mercury Graphite LoopAI Card with Joined Split Pill Input */}
-                      <div className="mercury-card p-7">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <h3 className="mercury-heading text-[20px]">LoopAI Rota Asistanı</h3>
-                            <p className="text-[13px] text-[#c3c3cc]">
-                              Doğal dilde gideceğiniz yeri yazın, indirim hesabıyla kasayı hazırlasın.
-                            </p>
+                      {/* LOOPAI ASSISTANT */}
+                      <div className="obsidian-card rounded-3xl p-5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.07] text-zinc-200">
+                              <Bot className="h-4 w-4" />
+                            </div>
+                            <h3 className="text-sm font-bold text-white">
+                              LoopAI Rota Asistanı
+                            </h3>
                           </div>
-                          <div className="flex flex-wrap gap-2">
+
+                          <div className="flex flex-wrap gap-1.5">
                             {[
                               "Kahveden sonra sinemaya gideyim",
-                              "Jackpot için sıradaki durağım?",
+                              "Sıradaki en kârlı durak?",
                             ].map((preset) => (
                               <button
                                 key={preset}
                                 type="button"
                                 onClick={() => handleAskLoopAi(preset)}
-                                className="rounded-[40px] bg-[#272735] px-3.5 py-1.5 text-[12px] text-[#c3c3cc] transition hover:text-[#ededf3]"
+                                className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-zinc-400 transition hover:border-white/25 hover:text-white"
                               >
                                 {preset}
                               </button>
@@ -1596,14 +1818,15 @@ export default function LoopPayPage() {
                           </div>
                         </div>
 
-                        <div className="mercury-well mt-4 space-y-3 p-5">
+                        {/* Chat Thread */}
+                        <div className="mt-3.5 max-h-56 space-y-2.5 overflow-y-auto rounded-2xl border border-white/[0.06] bg-[#0b0b0e] p-3.5">
                           {aiMessages.length === 0 ? (
                             <div className="flex flex-wrap items-center justify-between gap-3">
-                              <div className="max-w-md space-y-1">
-                                <p className="text-[14px] font-medium text-[#ededf3]">
+                              <div className="space-y-0.5">
+                                <p className="text-xs font-semibold text-white">
                                   {defaultAiSuggestion.title}
                                 </p>
-                                <p className="text-[13px] text-[#c3c3cc]">
+                                <p className="text-xs text-zinc-400">
                                   {defaultAiSuggestion.text}
                                 </p>
                               </div>
@@ -1615,7 +1838,7 @@ export default function LoopPayPage() {
                                       defaultAiSuggestion.actionMerchantId!
                                     )
                                   }
-                                  className="mercury-btn-ghost shrink-0 px-4 py-2 text-[13px]"
+                                  className="shrink-0 rounded-xl bg-white px-3 py-1.5 text-[11px] font-semibold text-black transition hover:bg-zinc-200"
                                 >
                                   {defaultAiSuggestion.actionLabel}
                                 </button>
@@ -1625,37 +1848,40 @@ export default function LoopPayPage() {
                             aiMessages.map((msg) =>
                               msg.role === "user" ? (
                                 <div key={msg.id} className="flex justify-end">
-                                  <span className="rounded-[32px] bg-[#272735] px-4 py-2 text-[13px] text-[#ededf3]">
+                                  <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-white px-3.5 py-2 text-xs font-medium text-black">
                                     {msg.text}
-                                  </span>
+                                  </div>
                                 </div>
                               ) : (
                                 <div
                                   key={msg.id}
-                                  className="animate-fade space-y-2 border-l border-[#70707d] pl-4"
+                                  className="animate-receipt rounded-2xl rounded-tl-sm border border-white/[0.08] bg-[#141418] p-3.5"
                                 >
                                   {msg.title && (
-                                    <p className="text-[14px] font-medium text-[#ededf3]">
+                                    <p className="text-xs font-semibold text-white">
                                       {msg.title}
                                     </p>
                                   )}
-                                  <p className="text-[13px] text-[#c3c3cc]">{msg.text}</p>
+                                  <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+                                    {msg.text}
+                                  </p>
                                   {(msg.actionMerchantId || msg.actionTab) && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        if (msg.actionMerchantId) {
-                                          setSelectedMerchantId(msg.actionMerchantId);
-                                          setActiveTab("pos");
-                                        } else if (msg.actionTab) {
-                                          setActiveTab(msg.actionTab);
-                                        }
-                                      }}
-                                      className="mercury-btn-ghost mt-1 inline-flex items-center gap-1.5 px-4 py-1.5 text-[12px]"
-                                    >
-                                      <span>{msg.actionLabel}</span>
-                                      <ArrowRight className="h-3 w-3" />
-                                    </button>
+                                    <div className="mt-2.5 flex justify-end">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (msg.actionMerchantId) {
+                                            setSelectedMerchantId(msg.actionMerchantId);
+                                            setActiveTab("pos");
+                                          } else if (msg.actionTab) {
+                                            setActiveTab(msg.actionTab);
+                                          }
+                                        }}
+                                        className="rounded-xl bg-white px-3.5 py-1.5 text-[11px] font-semibold text-black transition hover:bg-zinc-200"
+                                      >
+                                        {msg.actionLabel}
+                                      </button>
+                                    </div>
                                   )}
                                 </div>
                               )
@@ -1663,30 +1889,30 @@ export default function LoopPayPage() {
                           )}
 
                           {aiThinking && (
-                            <p className="text-[12px] text-[#c3c3cc]">
-                              Zincir verileri analiz ediliyor...
-                            </p>
+                            <div className="text-[11px] text-zinc-500">
+                              Hesaplanıyor...
+                            </div>
                           )}
                         </div>
 
-                        {/* Mercury Component #5: Joined Left-Pill Input + Right-Pill Cobalt Submit */}
+                        {/* Chat Input */}
                         <form
                           onSubmit={(e) => {
                             e.preventDefault();
                             handleAskLoopAi(aiInput);
                           }}
-                          className="mt-4 flex"
+                          className="mt-3 flex gap-2"
                         >
                           <input
                             type="text"
                             value={aiInput}
                             onChange={(e) => setAiInput(e.target.value)}
                             placeholder="Örn: Kahveden sonra sinemaya gideyim..."
-                            className="flex-1 rounded-l-[32px] border border-r-0 border-[#ededf3]/35 bg-transparent px-5 py-3 text-[14px] text-[#ededf3] placeholder:text-[#c3c3cc] focus:border-[#ededf3] focus:outline-none"
+                            className="flex-1 rounded-xl border border-white/10 bg-[#0b0b0e] px-3.5 py-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-white/30 focus:outline-none"
                           />
                           <button
                             type="submit"
-                            className="mercury-btn-primary flex items-center gap-2 rounded-l-none rounded-r-[32px] px-6 py-3 text-[14px]"
+                            className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-black transition hover:bg-zinc-200"
                           >
                             <Send className="h-3.5 w-3.5" />
                             <span>Sor</span>
@@ -1694,110 +1920,130 @@ export default function LoopPayPage() {
                         </form>
                       </div>
 
-                      {/* Clean Last Receipt Summary */}
+                      {/* Confirmed Receipt */}
                       {lastReceipt && (
-                        <div className="animate-fade mercury-card p-6">
-                          <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
-                            <span className="text-[13px] font-medium text-[#ededf3]">
-                              Son Onaylanan POS Fişi · {lastReceipt.merchantName}
-                            </span>
-                            <span className="font-mono text-[12px] text-[#c3c3cc]">
+                        <div className="animate-receipt obsidian-card rounded-2xl p-4">
+                          <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
+                            <div className="flex items-center gap-2">
+                              <Receipt className="h-4 w-4 text-emerald-400" />
+                              <span className="text-xs font-semibold text-white">
+                                Onaylanmış POS Fişi • {lastReceipt.merchantName}
+                              </span>
+                            </div>
+                            <span className="font-mono text-[11px] text-zinc-400">
                               {lastReceipt.latencyMs} ms
                             </span>
                           </div>
-                          <div className="mt-3 grid grid-cols-3 gap-4 font-mono text-[13px]">
-                            <div>
-                              <p className="font-sans text-[11px] text-[#c3c3cc]">Ödenen</p>
-                              <p className="mt-0.5 text-[#ededf3]">{lastReceipt.paidMon} MON</p>
-                            </div>
-                            <div>
-                              <p className="font-sans text-[11px] text-[#c3c3cc]">İndirim</p>
-                              <p className="mt-0.5 text-[#ededf3]">-{lastReceipt.savedMon} MON</p>
-                            </div>
-                            <div>
-                              <p className="font-sans text-[11px] text-[#c3c3cc]">Yeni Kredi</p>
-                              <p className="mt-0.5 text-[#ededf3]">
-                                +{lastReceipt.mintedCreditMon} MON
-                              </p>
-                            </div>
+
+                          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-zinc-300">
+                            <span>Ödenen: {lastReceipt.paidMon} MON</span>
+                            {Number(lastReceipt.savedMon) > 0 && (
+                              <span className="text-emerald-400">
+                                İndirim: -{lastReceipt.savedMon} MON
+                              </span>
+                            )}
+                            <span>Yeni Kredi: +{lastReceipt.mintedCreditMon} MON</span>
                           </div>
+
+                          {lastReceipt.completedFullLoop && (
+                            <div className="mt-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-center text-xs font-semibold text-emerald-300">
+                              3/3 Tam Tur Tamamlandı — Jackpot Ödülü Cüzdanınıza Yattı!
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
 
-                    {/* RIGHT 5 COLS: CLEAN MERCURY POS CHECKOUT SHEET */}
+                    {/* RIGHT 5 COLS: PHYSICAL POS TERMINAL */}
                     {selectedMerchant && posCalc && (
                       <div className="lg:col-span-5">
-                        <div className="mercury-card sticky top-24 p-8">
-                          <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
-                            <span className="text-[12px] uppercase tracking-[0.08em] text-[#c3c3cc]">
-                              POS Terminali #{selectedMerchant.id.toString().padStart(2, "0")}
-                            </span>
-                            <span className="rounded-full bg-[#272735] px-3 py-1 text-[11px] text-[#ededf3]">
-                              {selectedMerchant.category}
-                            </span>
+                        <div className="pos-device sticky top-24 rounded-[26px] p-5 text-white sm:p-6">
+                          <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
+                            <div className="flex items-center gap-2">
+                              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                              <span className="font-mono text-[11px] font-medium text-zinc-400">
+                                POS #{selectedMerchant.id.toString().padStart(2, "0")}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-zinc-400">
+                              <Wifi className="h-3.5 w-3.5" />
+                              <span className="font-mono text-[10px]">TEMASSIZ</span>
+                            </div>
                           </div>
 
-                          <div className="mt-5">
-                            <h3 className="mercury-heading text-[28px]">
-                              {selectedMerchant.name}
-                            </h3>
-                            <p className="mt-1 text-[15px] text-[#c3c3cc]">
-                              {selectedMerchant.menuItem}
-                            </p>
+                          <div className="mt-4 flex items-center justify-between gap-3">
+                            <div>
+                              <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+                                {selectedMerchant.category}
+                              </p>
+                              <h3 className="mt-0.5 text-lg font-bold text-white">
+                                {selectedMerchant.name}
+                              </h3>
+                              <p className="text-xs text-zinc-400">
+                                {selectedMerchant.menuItem}
+                              </p>
+                            </div>
+                            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]">
+                              {getCategoryIcon(selectedMerchant.category, "h-5 w-5")}
+                            </div>
                           </div>
 
-                          <div className="mercury-well mt-6 space-y-3 p-5 text-[14px]">
-                            <div className="flex justify-between text-[#c3c3cc]">
-                              <span>Etiket fiyatı</span>
+                          {/* Crisp White Receipt Paper */}
+                          <div className="thermal-receipt mt-5 space-y-2 rounded-2xl p-4 font-mono text-xs">
+                            <div className="flex justify-between text-zinc-500">
+                              <span>Etiket Fiyatı</span>
                               <span
-                                className={`font-mono ${
-                                  posCalc.canRedeemHere ? "line-through opacity-60" : "text-[#ededf3]"
-                                }`}
+                                className={
+                                  posCalc.canRedeemHere
+                                    ? "line-through opacity-60"
+                                    : "font-semibold text-zinc-900"
+                                }
                               >
                                 {formatMon(selectedMerchant.itemPrice)} MON
                               </span>
                             </div>
 
                             {posCalc.canRedeemHere && (
-                              <div className="flex justify-between text-[#ededf3]">
-                                <span>LoopKredi indirimi</span>
-                                <span className="font-mono">
-                                  -{formatMon(posCalc.discountWei)} MON
-                                </span>
+                              <div className="flex justify-between font-semibold text-emerald-700">
+                                <span>LoopKredi İndirimi</span>
+                                <span>-{formatMon(posCalc.discountWei)} MON</span>
                               </div>
                             )}
 
                             {posCalc.isSameOriginShop && (
-                              <div className="flex justify-between text-[13px] text-[#c3c3cc]">
-                                <span>Mevcut kredi ({formatMon(customer.creditBalance)} MON)</span>
-                                <span>Başka işletmede geçerli</span>
+                              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                                <span>Kredi ({formatMon(customer.creditBalance)} MON)</span>
+                                <span>Diğer esnafta geçerli</span>
                               </div>
                             )}
 
-                            <div className="flex items-baseline justify-between border-t border-white/[0.08] pt-4">
-                              <span className="text-[14px] text-[#c3c3cc]">Ödenecek tutar</span>
-                              <span className="mercury-heading font-mono text-[32px]">
-                                {formatMon(posCalc.netPayableWei)} MON
-                              </span>
+                            <div className="border-t border-dashed border-zinc-300 pt-2.5">
+                              <div className="flex items-baseline justify-between">
+                                <span className="font-sans text-xs font-bold uppercase text-zinc-700">
+                                  ÖDENECEK
+                                </span>
+                                <span className="text-2xl font-bold text-zinc-950">
+                                  {formatMon(posCalc.netPayableWei)} MON
+                                </span>
+                              </div>
                             </div>
 
-                            <div className="space-y-1.5 border-t border-white/[0.06] pt-3 text-[13px] text-[#c3c3cc]">
+                            <div className="space-y-1 border-t border-zinc-200 pt-2 text-[11px] text-zinc-500">
                               <div className="flex justify-between">
-                                <span>İşletmeye anında net ödeme</span>
-                                <span className="font-mono text-[#ededf3]">
+                                <span>Esnafa Net Ödeme</span>
+                                <span className="font-medium text-zinc-800">
                                   {formatMon(posCalc.merchantDirectWei)} MON
                                 </span>
                               </div>
                               <div className="flex justify-between">
-                                <span>Kazanılacak yeni LoopKredi</span>
-                                <span className="font-mono text-[#ededf3]">
+                                <span>Kazanılacak Kredi</span>
+                                <span className="font-semibold text-zinc-900">
                                   +{formatMon(posCalc.nextCreditWei)} MON
                                 </span>
                               </div>
                               <div className="flex justify-between">
-                                <span>3/3 Jackpot havuz katkısı</span>
-                                <span className="font-mono text-[#ededf3]">
+                                <span>Jackpot Havuzuna</span>
+                                <span className="font-medium text-zinc-800">
                                   +{formatMon(posCalc.jackpotAddWei)} MON
                                 </span>
                               </div>
@@ -1805,13 +2051,12 @@ export default function LoopPayPage() {
                           </div>
 
                           {posCalc.triggersJackpot && (
-                            <p className="mt-4 rounded-[12px] bg-[#272735] px-4 py-3 text-center text-[13px] text-[#ededf3]">
-                              3/3 son durak — bu ödemeyle biriken Jackpot anında cüzdanınıza dağılır.
-                            </p>
+                            <div className="mt-3.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-center text-xs font-semibold text-emerald-300">
+                              3/3 Son Durak — Bu ödemeyle Jackpot ödülü anında dağılır!
+                            </div>
                           )}
 
-                          {/* Primary Cobalt CTA (#5266eb — the sole chromatic anchor on the page) */}
-                          <div className="mt-6 space-y-3">
+                          <div className="mt-5 space-y-2.5">
                             <button
                               type="button"
                               disabled={
@@ -1823,42 +2068,56 @@ export default function LoopPayPage() {
                                   posCalc.canRedeemHere
                                 )
                               }
-                              className="mercury-btn-primary w-full py-3.5 text-[16px] disabled:opacity-60"
+                              className={`flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold transition active:scale-[0.99] disabled:opacity-60 ${
+                                posCalc.triggersJackpot
+                                  ? "bg-emerald-400 text-black hover:bg-emerald-300"
+                                  : "bg-white text-black hover:bg-zinc-200"
+                              }`}
                             >
-                              {busyAction === `pay-${selectedMerchant.id.toString()}`
-                                ? txStage === "wallet"
-                                  ? "MetaMask onayı bekleniyor..."
-                                  : "Monad ağında onaylanıyor..."
-                                : posCalc.canRedeemHere
-                                ? `İndirimli Öde · ${formatMon(posCalc.netPayableWei)} MON`
-                                : `POS ile Öde · ${formatMon(posCalc.netPayableWei)} MON`}
+                              <CreditCard className="h-4 w-4" />
+                              <span>
+                                {busyAction ===
+                                `pay-${selectedMerchant.id.toString()}`
+                                  ? txStage === "wallet"
+                                    ? "MetaMask Onayı Bekleniyor..."
+                                    : "Monad Ağında Onaylanıyor..."
+                                  : posCalc.canRedeemHere
+                                  ? `İndirimli Öde (${formatMon(
+                                      posCalc.netPayableWei
+                                    )} MON)`
+                                  : `POS İle Öde (${formatMon(
+                                      posCalc.netPayableWei
+                                    )} MON)`}
+                              </span>
                             </button>
 
                             {posCalc.isSameOriginShop && (
                               <button
                                 type="button"
                                 disabled={
-                                  busyAction === `rule-${selectedMerchant.id.toString()}`
+                                  busyAction ===
+                                  `rule-${selectedMerchant.id.toString()}`
                                 }
                                 onClick={() => handleTestSameShopRule(selectedMerchant)}
-                                className="mercury-btn-ghost flex w-full items-center justify-center gap-2 py-2.5 text-[13px]"
+                                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] py-2.5 text-xs font-medium text-zinc-300 transition hover:bg-white/[0.08]"
                               >
                                 <Lock className="h-3.5 w-3.5" />
                                 <span>
-                                  {busyAction === `rule-${selectedMerchant.id.toString()}`
-                                    ? "Kontrat kontrol ediliyor..."
-                                    : "Aynı İşletmede Kredi Kuralını Test Et"}
+                                  {busyAction ===
+                                  `rule-${selectedMerchant.id.toString()}`
+                                    ? "Kontrol Ediliyor..."
+                                    : "Aynı Dükkân Kredi Kilidini Test Et"}
                                 </span>
                               </button>
                             )}
 
                             {sameShopRevertProof?.merchantId ===
                               selectedMerchant.id.toString() && (
-                              <div className="animate-fade mercury-well p-4 text-[12px] text-[#c3c3cc]">
-                                <p className="font-medium text-[#ededf3]">
-                                  Kontrat kuralı devrede (Revert):
+                              <div className="animate-receipt rounded-xl border border-rose-500/35 bg-rose-950/40 p-3 text-xs text-rose-200">
+                                <p className="font-semibold">Kontrat Reddetti:</p>
+                                <p className="mt-0.5 font-mono text-[11px] opacity-90">
+                                  {sameShopRevertProof.reason}
                                 </p>
-                                <p className="mt-1 font-mono">{sameShopRevertProof.reason}</p>
                               </div>
                             )}
                           </div>
@@ -1870,28 +2129,36 @@ export default function LoopPayPage() {
               </>
             )}
 
-            {/* TAB 2: TRANSFER & REGISTER */}
+            {/* TAB 2: GIFT CREDIT & REGISTER NEW MERCHANT */}
             {activeTab === "network" && (
               <div className="grid gap-6 md:grid-cols-2">
                 <form
                   onSubmit={handleGiftCredit}
-                  className="mercury-card flex flex-col justify-between p-8"
+                  className="obsidian-card flex flex-col justify-between rounded-3xl p-6"
                 >
-                  <div className="space-y-4">
-                    <h3 className="mercury-heading text-[24px]">Krediyi Arkadaşına Devret</h3>
-                    <p className="text-[15px] text-[#c3c3cc]">
-                      Kullanmadığınız aktif LoopKredi bakiyesini başka bir cüzdana ücretsiz aktarın.
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 text-base font-bold text-white">
+                      <Gift className="h-4 w-4 text-zinc-300" />
+                      <span>Kredini Arkadaşına Gönder</span>
+                    </div>
+                    <p className="text-xs text-zinc-400">
+                      Kazandığın krediyi farklı bir cüzdana anında aktarabilirsin.
                     </p>
 
-                    <div className="mercury-well p-4 text-[14px]">
-                      <span className="text-[#c3c3cc]">Aktarılabilir bakiye: </span>
-                      <span className="font-mono font-medium text-[#ededf3]">
+                    <div className="rounded-2xl border border-white/[0.06] bg-[#0b0b0e] p-3.5 text-xs">
+                      <span className="text-zinc-400">Aktif Kredin: </span>
+                      <strong className="font-mono text-sm text-emerald-300">
                         {formatMon(customer.creditBalance)} MON
-                      </span>
+                      </strong>
+                      {creditOriginMerchant && (
+                        <p className="mt-1 text-[11px] text-zinc-500">
+                          {creditOriginMerchant.name} dışındaki esnaflarda geçerli.
+                        </p>
+                      )}
                     </div>
 
                     <div>
-                      <label className="mb-2 block text-[13px] text-[#c3c3cc]">
+                      <label className="mb-1 block text-[11px] text-zinc-400">
                         Alıcı Cüzdan Adresi
                       </label>
                       <input
@@ -1899,7 +2166,7 @@ export default function LoopPayPage() {
                         required
                         value={friendAddress}
                         onChange={(e) => setFriendAddress(e.target.value)}
-                        className="w-full rounded-[32px] border border-[#ededf3]/30 bg-transparent px-5 py-3 font-mono text-[13px] text-[#ededf3] focus:border-[#ededf3] focus:outline-none"
+                        className="w-full rounded-xl border border-white/10 bg-[#0b0b0e] px-3.5 py-2.5 font-mono text-xs text-white focus:border-white/30 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1909,27 +2176,30 @@ export default function LoopPayPage() {
                     disabled={
                       busyAction === "gift" || customer.creditBalance <= BigInt(0)
                     }
-                    className="mercury-btn-primary mt-6 w-full py-3.5 text-[15px] disabled:opacity-40"
+                    className="mt-5 w-full rounded-xl bg-white py-3 text-xs font-bold text-black transition hover:bg-zinc-200 disabled:opacity-35"
                   >
                     {busyAction === "gift"
                       ? "Gönderiliyor..."
-                      : `Krediyi Gönder · ${formatMon(customer.creditBalance)} MON`}
+                      : `Krediyi Gönder (${formatMon(customer.creditBalance)} MON)`}
                   </button>
                 </form>
 
                 <form
                   onSubmit={handleRegisterMerchant}
-                  className="mercury-card flex flex-col justify-between p-8"
+                  className="obsidian-card flex flex-col justify-between rounded-3xl p-6"
                 >
-                  <div className="space-y-4">
-                    <h3 className="mercury-heading text-[24px]">Yeni İşletme Kaydı</h3>
-                    <p className="text-[15px] text-[#c3c3cc]">
-                      Koalisyon havuzuna izinsiz yeni bir yerel işletme ekleyin.
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 text-base font-bold text-white">
+                      <PlusCircle className="h-4 w-4 text-zinc-300" />
+                      <span>Yeni Esnaf Ekle</span>
+                    </div>
+                    <p className="text-xs text-zinc-400">
+                      Ortak havuza yeni bir işletme kaydedin.
                     </p>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-2.5 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1.5 block text-[12px] text-[#c3c3cc]">
+                        <label className="mb-1 block text-[11px] text-zinc-400">
                           İşletme Adı
                         </label>
                         <input
@@ -1937,11 +2207,11 @@ export default function LoopPayPage() {
                           required
                           value={newMName}
                           onChange={(e) => setNewMName(e.target.value)}
-                          className="w-full rounded-[32px] border border-[#ededf3]/30 bg-transparent px-4 py-2.5 text-[13px] text-[#ededf3] focus:border-[#ededf3] focus:outline-none"
+                          className="w-full rounded-xl border border-white/10 bg-[#0b0b0e] px-3 py-2 text-xs text-white focus:border-white/30 focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-[12px] text-[#c3c3cc]">
+                        <label className="mb-1 block text-[11px] text-zinc-400">
                           Kategori
                         </label>
                         <input
@@ -1949,23 +2219,23 @@ export default function LoopPayPage() {
                           required
                           value={newMCat}
                           onChange={(e) => setNewMCat(e.target.value)}
-                          className="w-full rounded-[32px] border border-[#ededf3]/30 bg-transparent px-4 py-2.5 text-[13px] text-[#ededf3] focus:border-[#ededf3] focus:outline-none"
+                          className="w-full rounded-xl border border-white/10 bg-[#0b0b0e] px-3 py-2 text-xs text-white focus:border-white/30 focus:outline-none"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="mb-1.5 block text-[12px] text-[#c3c3cc]">
-                          Menü / Ürün
+                        <label className="mb-1 block text-[11px] text-zinc-400">
+                          Ürün / Menü
                         </label>
                         <input
                           type="text"
                           required
                           value={newMItem}
                           onChange={(e) => setNewMItem(e.target.value)}
-                          className="w-full rounded-[32px] border border-[#ededf3]/30 bg-transparent px-4 py-2.5 text-[13px] text-[#ededf3] focus:border-[#ededf3] focus:outline-none"
+                          className="w-full rounded-xl border border-white/10 bg-[#0b0b0e] px-3 py-2 text-xs text-white focus:border-white/30 focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-[12px] text-[#c3c3cc]">
+                        <label className="mb-1 block text-[11px] text-zinc-400">
                           Fiyat (MON)
                         </label>
                         <input
@@ -1975,11 +2245,11 @@ export default function LoopPayPage() {
                           required
                           value={newMPrice}
                           onChange={(e) => setNewMPrice(e.target.value)}
-                          className="w-full rounded-[32px] border border-[#ededf3]/30 bg-transparent px-4 py-2.5 font-mono text-[13px] text-[#ededf3] focus:border-[#ededf3] focus:outline-none"
+                          className="w-full rounded-xl border border-white/10 bg-[#0b0b0e] px-3 py-2 font-mono text-xs text-white focus:border-white/30 focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-[12px] text-[#c3c3cc]">
+                        <label className="mb-1 block text-[11px] text-zinc-400">
                           Havuz Payı (%)
                         </label>
                         <input
@@ -1989,7 +2259,7 @@ export default function LoopPayPage() {
                           required
                           value={newMContribPct}
                           onChange={(e) => setNewMContribPct(e.target.value)}
-                          className="w-full rounded-[32px] border border-[#ededf3]/30 bg-transparent px-4 py-2.5 font-mono text-[13px] text-[#ededf3] focus:border-[#ededf3] focus:outline-none"
+                          className="w-full rounded-xl border border-white/10 bg-[#0b0b0e] px-3 py-2 font-mono text-xs text-white focus:border-white/30 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -1998,102 +2268,120 @@ export default function LoopPayPage() {
                   <button
                     type="submit"
                     disabled={busyAction === "registerMerchant"}
-                    className="mercury-btn-ghost mt-6 flex w-full items-center justify-center gap-2 py-3.5 text-[15px] disabled:opacity-50"
+                    className="mt-5 w-full rounded-xl bg-white py-3 text-xs font-bold text-black transition hover:bg-zinc-200 disabled:opacity-50"
                   >
-                    <Plus className="h-4 w-4" />
-                    <span>
-                      {busyAction === "registerMerchant"
-                        ? "Kaydediliyor..."
-                        : "İşletmeyi Zincire Ekle"}
-                    </span>
+                    {busyAction === "registerMerchant"
+                      ? "Kaydediliyor..."
+                      : "İşletmeyi Ekle"}
                   </button>
                 </form>
               </div>
             )}
 
-            {/* TAB 3: MERCHANT TREASURIES & ACTIVITY */}
+            {/* TAB 3: MERCHANT EARNINGS & LIVE ON-CHAIN ACTIVITY */}
             {activeTab === "analytics" && (
               <div className="grid gap-6 lg:grid-cols-12">
-                <div className="mercury-card space-y-4 p-8 lg:col-span-7">
-                  <div className="flex items-baseline justify-between">
-                    <h3 className="mercury-heading text-[24px]">Esnaf Gelir Tablosu</h3>
-                    <span className="font-mono text-[13px] text-[#c3c3cc]">
-                      Toplam Ciro: {formatMon(protocolStats.totalVolumeSettled)} MON
-                    </span>
+                <div className="obsidian-card space-y-3.5 rounded-3xl p-6 lg:col-span-7">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-zinc-300" />
+                    <h3 className="text-sm font-bold text-white">
+                      Esnaf Gelir Tablosu
+                    </h3>
                   </div>
 
-                  <div className="space-y-3">
-                    {merchants.map((m) => (
-                      <div key={m.id.toString()} className="mercury-well p-5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <p className="text-[16px] font-medium text-[#ededf3]">
-                              {m.name}{" "}
-                              <span className="text-[13px] font-normal text-[#c3c3cc]">
-                                · {m.category}
-                              </span>
-                            </p>
-                            <p className="font-mono text-[12px] text-[#c3c3cc]">
-                              {shortAddr(m.wallet)}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-mono text-[18px] font-medium text-[#ededf3]">
-                              {formatMon(m.directRevenueEarned + m.bonusRevenueEarned)} MON
-                            </p>
-                            <p className="text-[12px] text-[#c3c3cc]">Net Kazanç</p>
-                          </div>
-                        </div>
-
-                        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3 text-[12px] text-[#c3c3cc]">
-                          <div>
-                            Satış: <span className="text-[#ededf3]">{m.totalSalesCount.toString()}</span>
-                          </div>
-                          <div>
-                            Ağdan Gelen:{" "}
-                            <span className="text-[#ededf3]">{m.loopTrafficCount.toString()}</span>
-                          </div>
-                          <div>
-                            Jackpot Bonusu:{" "}
-                            <span className="font-mono text-[#ededf3]">
-                              +{formatMon(m.bonusRevenueEarned)} MON
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mercury-card space-y-4 p-8 lg:col-span-5">
-                  <h3 className="mercury-heading text-[24px]">Zincir Akışı</h3>
-                  {activities.length === 0 ? (
-                    <p className="text-[14px] text-[#c3c3cc]">Henüz işlem kaydı yok.</p>
+                  {merchants.length === 0 ? (
+                    <p className="text-xs text-zinc-500">Henüz kayıtlı işletme yok.</p>
                   ) : (
                     <div className="space-y-3">
+                      {merchants.map((m) => (
+                        <div
+                          key={m.id.toString()}
+                          className="rounded-2xl border border-white/[0.07] bg-[#0b0b0e] p-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              {getCategoryIcon(m.category)}
+                              <div>
+                                <p className="text-sm font-bold text-white">
+                                  {m.name}
+                                </p>
+                                <p className="font-mono text-[11px] text-zinc-500">
+                                  {shortAddr(m.wallet)}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-mono text-sm font-bold text-white">
+                                {formatMon(m.directRevenueEarned + m.bonusRevenueEarned)} MON
+                              </p>
+                              <p className="text-[10px] text-zinc-500">Toplam Ciro</p>
+                            </div>
+                          </div>
+
+                          <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-2.5 text-center text-[11px]">
+                            <div>
+                              <span className="text-zinc-500">Satış: </span>
+                              <strong className="text-white">
+                                {m.totalSalesCount.toString()}
+                              </strong>
+                            </div>
+                            <div>
+                              <span className="text-zinc-500">Ağ Müşterisi: </span>
+                              <strong className="text-zinc-200">
+                                {m.loopTrafficCount.toString()}
+                              </strong>
+                            </div>
+                            <div>
+                              <span className="text-zinc-500">Jackpot Payı: </span>
+                              <strong className="font-mono text-emerald-300">
+                                +{formatMon(m.bonusRevenueEarned)} MON
+                              </strong>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="obsidian-card space-y-3.5 rounded-3xl p-6 lg:col-span-5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-white">Son İşlemler</h3>
+                    <ArrowRight className="h-4 w-4 text-zinc-500" />
+                  </div>
+
+                  {activities.length === 0 ? (
+                    <p className="text-xs text-zinc-500">Henüz işlem yapılmadı.</p>
+                  ) : (
+                    <div className="space-y-2.5">
                       {activities.map((act) => {
                         const m = merchantMap[act.merchantId.toString()];
                         return (
                           <div
                             key={act.id.toString()}
-                            className="mercury-well p-4 text-[13px]"
+                            className="rounded-2xl border border-white/[0.07] bg-[#0b0b0e] p-3.5 text-xs"
                           >
-                            <div className="flex justify-between">
-                              <span className="font-medium text-[#ededf3]">
-                                {m?.name || `İşletme #${act.merchantId.toString()}`}
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-white">
+                                #{act.id.toString()} •{" "}
+                                {m?.name || `Esnaf #${act.merchantId.toString()}`}
                               </span>
-                              <span className="font-mono text-[12px] text-[#c3c3cc]">
+                              <span className="font-mono text-[11px] text-zinc-500">
                                 {shortAddr(act.customer)}
                               </span>
                             </div>
-                            <p className="mt-1 font-mono text-[12px] text-[#c3c3cc]">
-                              Ödenen: {formatMon(act.cashPaid)} MON
-                              {act.creditUsed > BigInt(0) &&
-                                ` (-${formatMon(act.creditUsed)} indirim)`}
+                            <p className="mt-1 font-mono text-[11px] text-zinc-300">
+                              {formatMon(act.cashPaid)} MON
+                              {act.creditUsed > BigInt(0) && (
+                                <span className="text-emerald-300">
+                                  {" "}
+                                  (-{formatMon(act.creditUsed)} indirim)
+                                </span>
+                              )}
                             </p>
                             {act.jackpotPaid > BigInt(0) && (
-                              <p className="mt-2 text-[12px] font-medium text-[#ededf3]">
-                                3/3 Jackpot ödülü: +{formatMon(act.jackpotPaid)} MON
+                              <p className="mt-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+                                3/3 Jackpot • +{formatMon(act.jackpotPaid)} MON
                               </p>
                             )}
                           </div>

@@ -1,89 +1,62 @@
 @import "tailwindcss";
 
 :root {
-  --color-onyx-canvas: #171721;
-  --color-graphite-card: #1e1e2a;
-  --color-obsidian-button: #272735;
-  --color-slate-border: #70707d;
-  --color-mist-border: #e2e3ed;
-  --color-ash-text: #c3c3cc;
-  --color-ivory-text: #ededf3;
-  --color-cobalt: #5266eb;
-  --color-pure-white: #ffffff;
+  --background: #09090b;
+  --foreground: #f4f4f5;
 }
 
-@keyframes subtleFadeIn {
+@keyframes flowBeam {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes receiptSlideIn {
   0% {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(-6px) scale(0.99);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-.animate-fade {
-  animation: subtleFadeIn 0.25s ease-out forwards;
+.animate-flow-beam {
+  stroke-dasharray: 6 10;
+  animation: flowBeam 1.6s linear infinite;
+}
+
+.animate-receipt {
+  animation: receiptSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 body {
-  background-color: var(--color-onyx-canvas);
-  color: var(--color-ivory-text);
+  background: #09090b;
+  color: var(--foreground);
   min-height: 100vh;
-  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  font-weight: 400;
-  line-height: 1.5;
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
 }
 
 .font-mono {
   font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Mercury flat surface tokens — zero drop shadows, separation via graphite-on-onyx value contrast */
-.mercury-card {
-  background-color: var(--color-graphite-card);
-  border-radius: 12px;
+.obsidian-card {
+  background: #111114;
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.mercury-well {
-  background-color: var(--color-onyx-canvas);
-  border-radius: 12px;
+.pos-device {
+  background: #121216;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 48px -20px rgba(0, 0, 0, 0.85);
 }
 
-.mercury-surface-2 {
-  background-color: var(--color-obsidian-button);
-}
-
-.mercury-heading {
-  font-weight: 500;
-  letter-spacing: 0.015em;
-  line-height: 1.18;
-  color: var(--color-ivory-text);
-}
-
-.mercury-btn-primary {
-  background-color: var(--color-cobalt);
-  color: var(--color-pure-white);
-  border-radius: 32px;
-  font-weight: 500;
-  transition: background-color 0.18s ease, opacity 0.18s ease;
-}
-
-.mercury-btn-primary:hover:not(:disabled) {
-  background-color: #6174f0;
-}
-
-.mercury-btn-ghost {
-  background-color: transparent;
-  border: 1px solid rgba(237, 237, 243, 0.28);
-  color: var(--color-ivory-text);
-  border-radius: 40px;
-  font-weight: 400;
-  transition: border-color 0.18s ease, background-color 0.18s ease;
-}
-
-.mercury-btn-ghost:hover:not(:disabled) {
-  border-color: var(--color-ivory-text);
-  background-color: rgba(237, 237, 243, 0.05);
+.thermal-receipt {
+  background: #fafafa;
+  color: #09090b;
 }
