@@ -9,7 +9,6 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { QRCodeSVG } from "qrcode.react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -2067,12 +2066,8 @@ export default function LoopPayPage() {
                                 {selectedMerchant.menuItem}
                               </p>
                             </div>
-                            <div className="rounded-2xl bg-white p-2 shadow-lg">
-                              <QRCodeSVG
-                                value={`looppay://pos/${contractAddress}/m/${selectedMerchant.id.toString()}`}
-                                size={64}
-                                level="M"
-                              />
+                            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06]">
+                              {getCategoryIcon(selectedMerchant.category, "h-6 w-6")}
                             </div>
                           </div>
 
