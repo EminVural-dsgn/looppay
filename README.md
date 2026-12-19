@@ -1,27 +1,63 @@
 # LoopPay
 
-**Live Demo:** [https://looppay-iota.vercel.app](https://looppay-iota.vercel.app)  
-**Monad Testnet Contract (`10143`):** [`0xf51ca4995b5c066943a4f561b58d5d4913b1daa7`](https://testnet.monadscan.com/address/0xf51ca4995b5c066943a4f561b58d5d4913b1daa7)
+[Demo](https://looppay-iota.vercel.app/) · [Akıllı sözleşme](./contracts/LoopPay.sol) · [Monad Testnet üzerinde incele](https://testnet.monadscan.com/address/0xf51ca4995b5c066943a4f561b58d5d4913b1daa7)
 
-## Nedir?
+Kahve alırken kazandığımız puanı neden hemen yanımızdaki sinemada kullanamıyoruz?
 
-**LoopPay**, birbirinin rakibi olmayan yerel işletmeleri (ör. **☕ Kahveci → 🎬 Sinema → 🍔 Restoran**) tek bir güven gerektirmeyen (trustless) akıllı kontrat likidite havuzunda birleştiren bumerang ödeme ve çapraz müşteri kazanım protokolüdür.
+Monad Blitz Kayseri'de bu sorudan yola çıktık. LoopPay, farklı yerel işletmelerin ortak bir sadakat programı yürütmesini sağlıyor. Müşteri bir sonraki alışverişinde indirim kazanıyor. İşletmeler de birbirlerinin müşterilerine ulaşabiliyor.
 
-## Nasıl Çalışır? (On-Chain Kural Motoru)
+## Bir kahveden üç duraklı tura
 
-1. **Ortak Esnaf Havuzu & 1:1 Karşılıklı `LoopKredi`:** Müşteri bir işletmede (örn. Kahveci — `0.20 MON`) ödeme yaptığında tutarın `%75`'i anında esnafın kasasına aktarılır; `%25`'i ortak koalisyon havuzuna kilitlenir. Bu havuz payının `%70`'i müşteriye **1:1 `MON` karşılıklı `LoopKredi`** olarak basılır, `%30`'u ise **3/3 Tam Tur Ödül Havuzunu** besler.
-2. **Aynı Dükkânda Kullanım Kilidi (Çapraz Trafik Garantisi):** Müşteri kazandığı `LoopKredi`'yi aynı işletmede tekrar harcayamaz (`c.lastCreditMerchantId != merchantId` kuralı kontrat seviyesinde zorlanır ve ihlal denemeleri `revert` eder). Müşteri ağdaki farklı bir işletmeye (Sinema veya Restoran) gittiğinde kredisi otomatik düşer, kasada daha az `MON` öder ve işletme sıfır reklam/aracı komisyonuyla yeni müşteri kazanır.
-3. **3/3 Tam Tur Jackpot & Esnaf Hız Bonusu:** Müşteri 3 farklı işletmeyi tamamladığı anda (`Kahveci → Sinema → Restoran`), akıllı kontrat biriken ödül havuzundan müşterinin cüzdanına anında **`MON` Nakit Ödülü (Cashback)** ve döngüdeki 3 esnafın her birine **Hız Bonusu** gönderir.
-4. **Boş Saat (Happy-Hour) Kredi Mıknatısı (`updateMerchantPoolRate`):** Dükkânı sakin olan işletme sahibi, havuz katkı oranını zincir üzerinde `%25`'ten `%40`'a çıkarabilir. Böylece o dükkândan alışveriş yapan müşteri daha yüksek `LoopKredi` kazanır ve LoopAI rota asistanı müşterileri öncelikle bu dükkâna yönlendirir. Oranı yalnızca işletmenin kendi cüzdanı veya koalisyon yöneticisi değiştirebilir.
-5. **Arkadaşına Kredi Pasla (`giftCredit`) & İzinsiz Esnaf Kaydı (`registerMerchant`):** Kullanılmayan aktif kredi kaynak kilidi korunarak başka bir cüzdana devredilebilir; yeni yerel işletmeler izinsiz olarak koalisyona katılabilir.
+Demoda Kayseri Kahve Evi, Erciyes Sinema ve Meydan Gurme Restoran adlı üç örnek işletme var. Her birinde etiket fiyatı 0,20 MON. Standart havuz katkısı %25 olduğunda kahve için yapılan ödeme şöyle dağılıyor.
 
-## Yerel Kurulum
+| Pay | Tutar | Ne için kullanılıyor? |
+| --- | ---: | --- |
+| Kahveci | 0,150 MON | İşletmenin doğrudan aldığı tutar |
+| LoopKredi | 0,035 MON | Müşterinin başka bir işletmede kullanabileceği kredi |
+| Tur ödülü | 0,015 MON | Üç farklı işletme tamamlandığında dağıtılacak pay |
+| **Toplam** | **0,200 MON** | |
+
+Sıfır krediyle başlayan bir müşteri kahveden sonra sinemaya giderse bilet için 0,165 MON öder. **Videodaki bilet neden 0,13 MON?** Kayıtta cüzdanın önceki alışverişten kalan kredisi de var. Kahvenin ardından toplam 0,07 MON kredi bilet fiyatından düşüyor. Tutarlar ağ ücretlerini içermiyor.
+
+Müşteri üç farklı işletmede ödeme yaptığında sözleşme o tur için biriken ödülün yaklaşık üçte ikisini müşteriye iade ediyor. Kalanı üç işletme arasında eşit paylaştırıyor. Aynı işletmeye tekrar gitmek yeni bir durak sayılmıyor.
+
+## Neden Monad?
+
+İşletmelerin aynı bakiyeyi ve aynı indirim kurallarını kullanması gerekiyor. LoopPay'de bu kayıtları Monad Testnet üzerindeki bir Solidity sözleşmesinde tutuyoruz. POS, ödenecek tutarı sözleşmeden okuyor. Ödeme sırasında sözleşme tutarı tekrar hesaplıyor, kredi kullanımını kontrol ediyor ve tur tamamlanmışsa payları aynı işlemde dağıtıyor.
+
+Örneğin kahveden hemen sonra krediyi yine kahvecide kullanmayı denediğimizde işlem sözleşme tarafından reddediliyor. Kredi, son kazanıldığı işletmede kullanılamıyor ve tek alışverişte etiket fiyatının en fazla yarısını karşılayabiliyor.
+
+## Diğer özellikler
+
+- **Happy Hour.** İşletme sahibi veya ağ yöneticisi havuz katkısını elle artırabiliyor. 0,20 MON tutarındaki alışverişte oran %25'ten %40'a çıktığında yeni kredi 0,035 MON'dan 0,056 MON'a yükseliyor. İşletmenin doğrudan aldığı tutar ise 0,15 MON'dan 0,12 MON'a düşüyor.
+- **LoopAI.** Kural tabanlı rota asistanı, yazılan istekteki anahtar kelimeleri işletmelerle eşleştiriyor. Önerilerde kredi bakiyesini, ziyaret edilen durakları ve işletmelerin katkı oranlarını kullanıyor.
+- **Kredi transferi.** Müşteri kullanılmamış kredisini başka bir cüzdana gönderebiliyor.
+- **Esnaf paneli.** İşletme bazında satışları, bonusları ve son işlemleri gösteriyor.
+
+## Demo kapsamı
+
+Bu bir test ağı prototipi. İşletmeler ve ürünler örnek senaryoya ait. Kredi, satış ve tur bilgileri bağlı sözleşmeden okunuyor. Demo kurulumunda üç işletme aynı tahsilat adresini paylaşabiliyor. İşletme bazındaki kayıtlar ayrı tutuluyor.
+
+Proje gerçek ödemeler için tasarlanmadı. Yalnızca test ağı kullanın. Cüzdanınız güvenlik uyarısı verirse işlemi imzalamayın.
+
+## Yerel kurulum
+
+Node.js 20 veya üzeri ve npm ile proje dizininde çalıştırın.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-## Akıllı Kontrat
+Tarayıcıda [localhost:3000](http://localhost:3000) adresini açın. Varsayılan ağ Monad Testnet (`10143`). Sözleşme adresi ve RPC ayarları [monadChain.ts](./src/lib/monadChain.ts) dosyasında yer alıyor.
 
-Solidity kaynak kodu: [`contracts/LoopPay.sol`](./contracts/LoopPay.sol) (`pragma solidity ^0.8.24`, `nonReentrant` + CEI uyumlu).
+Farklı bir kurulum için `.env.local` içinde `NEXT_PUBLIC_CONTRACT_ADDRESS` ve `NEXT_PUBLIC_RPC_URL` değişkenlerini tanımlayabilirsiniz. Tarayıcıda daha önce bir sözleşme seçtiyseniz üst menüdeki **Değiştir** seçeneğinden aktif adresi kontrol edin.
+
+## Kod yapısı
+
+| Dosya | İçerik |
+| --- | --- |
+| [LoopPay.sol](./contracts/LoopPay.sol) | Ödeme, kredi, işletme kaydı ve tur ödülü kuralları |
+| [page.tsx](./src/app/page.tsx) | Next.js arayüzü, POS, rota asistanı ve esnaf paneli |
+| [monadChain.ts](./src/lib/monadChain.ts) | Monad Testnet bağlantısı ve viem istemcisi |
+| [loopPayArtifact.ts](./src/lib/loopPayArtifact.ts) | Sözleşmenin ABI ve bytecode bilgileri |
