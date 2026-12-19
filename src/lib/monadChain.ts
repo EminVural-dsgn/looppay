@@ -14,7 +14,7 @@ export const BACKUP_RPC_URL = "https://testnet-rpc.monad.xyz";
 
 export const MONAD_EXPLORER_URL = "https://testnet.monadscan.com";
 
-export const DEFAULT_DEPLOYED_CONTRACT = "";
+export const DEFAULT_DEPLOYED_CONTRACT = "0xf51ca4995b5c066943a4f561b58d5d4913b1daa7";
 
 export const ENV_CONTRACT_ADDRESS = (
   process.env.NEXT_PUBLIC_CONTRACT_ADDRESS || DEFAULT_DEPLOYED_CONTRACT

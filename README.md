@@ -1,7 +1,7 @@
 # LoopPay
 
 **Live Demo:** [https://looppay-iota.vercel.app](https://looppay-iota.vercel.app)  
-**Monad Testnet Contract (`10143`):** [`0xc8b159c1415b7424a30bc3ccca05215e02132b3b`](https://testnet.monadscan.com/address/0xc8b159c1415b7424a30bc3ccca05215e02132b3b)
+**Monad Testnet Contract (`10143`):** [`0xf51ca4995b5c066943a4f561b58d5d4913b1daa7`](https://testnet.monadscan.com/address/0xf51ca4995b5c066943a4f561b58d5d4913b1daa7)
 
 ## Nedir?
 

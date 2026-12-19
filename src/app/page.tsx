@@ -662,6 +662,21 @@ export default function LoopPayPage() {
         )} MON ödemek için açılan MetaMask penceresinde Onayla'ya tıklayın.`,
       });
 
+      let gasLimit = BigInt(850000);
+      try {
+        const est = await publicClient.estimateContractGas({
+          address: contractAddress,
+          abi: LOOP_PAY_ABI,
+          functionName: "payAtMerchant",
+          args: [m.id, finalUseCredit],
+          value: finalPayable,
+          account: signer,
+        });
+        gasLimit = (est * BigInt(125)) / BigInt(100);
+      } catch {
+        gasLimit = BigInt(850000);
+      }
+
       const hash = await client.writeContract({
         address: contractAddress,
         abi: LOOP_PAY_ABI,
@@ -670,7 +685,7 @@ export default function LoopPayPage() {
         value: finalPayable,
         account: signer,
         chain: monadTestnet,
-        gas: BigInt(400000),
+        gas: gasLimit,
       });
 
       setTxStage("chain");
@@ -762,7 +777,7 @@ export default function LoopPayPage() {
         args: [target as Address, amount],
         account: signer,
         chain: monadTestnet,
-        gas: BigInt(150000),
+        gas: BigInt(300000),
       });
 
       setTxStage("chain");
@@ -821,7 +836,7 @@ export default function LoopPayPage() {
         ],
         account: signer,
         chain: monadTestnet,
-        gas: BigInt(350000),
+        gas: BigInt(650000),
       });
 
       setTxStage("chain");
@@ -877,7 +892,7 @@ export default function LoopPayPage() {
         args: [m.id, targetBps],
         account: signer,
         chain: monadTestnet,
-        gas: BigInt(150000),
+        gas: BigInt(300000),
       });
 
       setTxStage("chain");
