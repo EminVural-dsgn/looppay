@@ -13,7 +13,7 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LoopPay | AI Destekli Yerel Esnaf Likidite & POS Döngüsü",
+  title: "LoopPay | AI Destekli Yerel Esnaf Likidite & POS Ağı",
   description:
     "Kahveci, Sinema ve Restoran gibi tamamlayıcı işletmeleri Monad üzerinde tek bir ortak likidite havuzunda birleştiren akıllı POS ve bumerang ödeme protokolü.",
 };
@@ -24,9 +24,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr" className="dark">
+    <html lang="tr">
       <body
-        className={`${jakarta.variable} ${jetbrains.variable} antialiased selection:bg-[#836EF9]/40 selection:text-white`}
+        className={`${jakarta.variable} ${jetbrains.variable} antialiased selection:bg-[#6E56CF]/20 selection:text-[#0b0f19]`}
       >
         {children}
       </body>

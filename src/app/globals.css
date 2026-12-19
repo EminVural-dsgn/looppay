@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #06070c;
-  --foreground: #f5f7fb;
+  --background: #f6f7fb;
+  --foreground: #0b0f19;
 }
 
 @keyframes flowBeam {
@@ -14,20 +14,10 @@
   }
 }
 
-@keyframes floatAmbient {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(0, -10px, 0) scale(1.04);
-  }
-}
-
-@keyframes receiptPop {
+@keyframes receiptSlideIn {
   0% {
     opacity: 0;
-    transform: translateY(-10px) scale(0.98);
+    transform: translateY(-8px) scale(0.985);
   }
   100% {
     opacity: 1;
@@ -35,53 +25,35 @@
   }
 }
 
-@keyframes softPulseRing {
+@keyframes subtlePulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35);
+    box-shadow: 0 0 0 0 rgba(110, 86, 207, 0.28);
   }
   70% {
-    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+    box-shadow: 0 0 0 8px rgba(110, 86, 207, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-  }
-}
-
-@keyframes goldPulseRing {
-  0% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4);
-  }
-  70% {
-    box-shadow: 0 0 0 12px rgba(245, 158, 11, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+    box-shadow: 0 0 0 0 rgba(110, 86, 207, 0);
   }
 }
 
 .animate-flow-beam {
-  stroke-dasharray: 8 10;
-  animation: flowBeam 1.2s linear infinite;
-}
-
-.animate-ambient {
-  animation: floatAmbient 8s ease-in-out infinite;
+  stroke-dasharray: 7 9;
+  animation: flowBeam 1.25s linear infinite;
 }
 
 .animate-receipt {
-  animation: receiptPop 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: receiptSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.pulse-emerald {
-  animation: softPulseRing 2.2s infinite;
-}
-
-.pulse-gold {
-  animation: goldPulseRing 2s infinite;
+.pulse-violet {
+  animation: subtlePulse 2.4s infinite;
 }
 
 body {
-  background-color: #06070c;
+  background: radial-gradient(circle at 12% 0%, rgba(110, 86, 207, 0.08), transparent 42%),
+    radial-gradient(circle at 88% 4%, rgba(16, 185, 129, 0.07), transparent 38%),
+    #f6f7fb;
   color: var(--foreground);
   min-height: 100vh;
   font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
@@ -91,22 +63,22 @@ body {
   font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 }
 
-.bento-surface {
-  background: linear-gradient(180deg, rgba(20, 23, 38, 0.78) 0%, rgba(11, 13, 22, 0.92) 100%);
+.editorial-card {
+  background: #ffffff;
+  border: 1px solid #e6e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -16px rgba(15, 23, 42, 0.08);
+}
+
+.pos-device {
+  background: linear-gradient(160deg, #171a26 0%, #0d1018 55%, #090b11 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 20px 45px -20px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(16px);
-}
-
-.pos-terminal-shell {
-  background: linear-gradient(165deg, #121526 0%, #0a0c16 60%, #080a11 100%);
-  border: 1px solid rgba(131, 110, 249, 0.28);
   box-shadow:
-    0 28px 70px -20px rgba(131, 110, 249, 0.22),
-    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+    0 32px 64px -20px rgba(11, 15, 25, 0.45),
+    0 0 0 1px rgba(110, 86, 207, 0.18);
 }
 
-.receipt-paper {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
-  border: 1px dashed rgba(255, 255, 255, 0.16);
+.thermal-receipt {
+  background: #ffffff;
+  color: #0b0f19;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 24px -10px rgba(0, 0, 0, 0.35);
 }
