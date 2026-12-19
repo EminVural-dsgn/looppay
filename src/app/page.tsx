@@ -125,72 +125,97 @@ type ActiveTab = "pos" | "network" | "analytics";
 
 async function readLoopSnapshot(activeContract: Address, activeAccount: Address | null) {
   const failures: string[] = [];
-  for (const url of new Set([PRIMARY_RPC_URL, BACKUP_RPC_URL])) {
-    try {
-      const rpc = createPublicClient({
-        chain: monadTestnet, transport: http(url, { batch: false, retryCount: 0, timeout: 3500 }),
-      });
-      const [chain, blockNumber] = await Promise.all([rpc.getChainId(), rpc.getBlockNumber()]);
-      if (chain !== monadTestnet.id) throw new Error("Yanlış ağ. Monad Testnet (10143) gerekiyor.");
-      const code = await rpc.getBytecode({ address: activeContract, blockNumber });
-      if (!code || code === "0x") throw new Error("Bu adreste Monad Testnet sözleşme kodu bulunamadı.");
-      const [
-        cTuple, merchantList,
-        recentActs,
-        resCredit,
-        resJackpot,
-        totVol,
-        totCross,
-        totLoops,
-      ] = await Promise.all([
-        activeAccount ? rpc.readContract({
-          address: activeContract, blockNumber, abi: LOOP_PAY_ABI,
-          functionName: "getCustomerState", args: [activeAccount],
-        }) : null,
-        rpc.readContract({
-          address: activeContract, blockNumber,
-          abi: LOOP_PAY_ABI,
-          functionName: "getAllMerchants",
-        }),
-        rpc.readContract({
-          address: activeContract, blockNumber,
-          abi: LOOP_PAY_ABI,
-          functionName: "getRecentActivities",
-          args: [BigInt(10)],
-        }),
-        rpc.readContract({
-          address: activeContract, blockNumber,
-          abi: LOOP_PAY_ABI,
-          functionName: "reservedCreditPool",
-        }),
-        rpc.readContract({
-          address: activeContract, blockNumber,
-          abi: LOOP_PAY_ABI,
-          functionName: "reservedJackpotPool",
-        }),
-        rpc.readContract({
-          address: activeContract, blockNumber,
-          abi: LOOP_PAY_ABI,
-          functionName: "totalVolumeSettled",
-        }),
-        rpc.readContract({
-          address: activeContract, blockNumber,
-          abi: LOOP_PAY_ABI,
-          functionName: "totalCrossMerchantVisits",
-        }),
-        rpc.readContract({
-          address: activeContract, blockNumber,
-          abi: LOOP_PAY_ABI,
-          functionName: "totalFullLoopsCompleted",
-        }),
-      ]);
-
-      return { cTuple, merchantList, recentActs, resCredit, resJackpot, totVol, totCross, totLoops };
-    } catch (error) {
-      const message = extractRevertReason(error);
-      failures.push(/no data|zero data/i.test(message)
-        ? "Sözleşme boş yanıt verdi. LoopPay sürümünü ve adresini kontrol edin."
-        : /sözleşme kodu|Yanlış ağ/i.test(message) ? message : "RPC verileri okunamadı. Yeniden deneyin.");
+  const base = {address: activeContract, abi: LOOP_PAY_ABI} as const;
+  const endpoints = [...new Set([PRIMARY_RPC_URL, BACKUP_RPC_URL])];
+  for (const mode of ["aggregate", "direct"]) {
+    for (const url of endpoints) {
+      try {
+        const rpc = createPublicClient({
+          chain: monadTestnet,
+          transport: http(url, { batch: mode === "direct" ? {wait: 12} : false, retryCount: 0, timeout: 3000 }),
+        });
+        if (await rpc.getChainId() !== monadTestnet.id) throw new Error("Yanlış ağ.");
+        if (mode === "aggregate") {
+          const [merchantList, recentActs, resCredit, resJackpot, totVol, totCross, totLoops, customerState] =
+            await rpc.multicall({
+              multicallAddress: "0xcA11bde05977b3631167028862bE2a173976CA11",
+              allowFailure: false,
+              contracts: [
+                {...base, functionName: "getAllMerchants"},
+                {...base, functionName: "getRecentActivities", args: [BigInt(10)]},
+                {...base, functionName: "reservedCreditPool"},
+                {...base, functionName: "reservedJackpotPool"},
+                {...base, functionName: "totalVolumeSettled"},
+                {...base, functionName: "totalCrossMerchantVisits"},
+                {...base, functionName: "totalFullLoopsCompleted"},
+                {...base, functionName: "getCustomerState", args: [activeAccount ?? "0x0000000000000000000000000000000000000000"]},
+              ],
+            });
+          return {cTuple: activeAccount ? customerState : null, merchantList, recentActs, resCredit, resJackpot, totVol, totCross, totLoops};
+        }
+        const code = await rpc.getBytecode({address: activeContract});
+        if (!code || code === "0x") throw new Error("Bu adreste Monad Testnet sözleşme kodu bulunamadı.");
+        const [
+          cTuple, merchantList,
+          recentActs,
+          resCredit,
+          resJackpot,
+          totVol,
+          totCross,
+          totLoops,
+        ] = await Promise.all([
+          activeAccount ? rpc.readContract({
+            address: activeContract, abi: LOOP_PAY_ABI,
+            functionName: "getCustomerState", args: [activeAccount],
+          }) : null,
+          rpc.readContract({
+            address: activeContract,
+            abi: LOOP_PAY_ABI,
+            functionName: "getAllMerchants",
+          }),
+          rpc.readContract({
+            address: activeContract,
+            abi: LOOP_PAY_ABI,
+            functionName: "getRecentActivities",
+            args: [BigInt(10)],
+          }),
+          rpc.readContract({
+            address: activeContract,
+            abi: LOOP_PAY_ABI,
+            functionName: "reservedCreditPool",
+          }),
+          rpc.readContract({
+            address: activeContract,
+            abi: LOOP_PAY_ABI,
+            functionName: "reservedJackpotPool",
+          }),
+          rpc.readContract({
+            address: activeContract,
+            abi: LOOP_PAY_ABI,
+            functionName: "totalVolumeSettled",
+          }),
+          rpc.readContract({
+            address: activeContract,
+            abi: LOOP_PAY_ABI,
+            functionName: "totalCrossMerchantVisits",
+          }),
+          rpc.readContract({
+            address: activeContract,
+            abi: LOOP_PAY_ABI,
+            functionName: "totalFullLoopsCompleted",
+          }),
+        ]);
+  
+        return { cTuple, merchantList, recentActs, resCredit, resJackpot, totVol, totCross, totLoops };
+      } catch (error) {
+        if (mode === "aggregate") continue;
+        const message = extractRevertReason(error);
+        const reason = /no data|zero data|decode/i.test(message)
+          ? "LoopPay verisi yok. Sözleşme adresini ve sürümünü kontrol edin."
+          : /sözleşme kodu|Yanlış ağ/i.test(message) ? message
+          : /429|rate limit/i.test(String(error)) ? "İstek kotası doldu." : "RPC yanıt vermedi.";
+        failures.push((url === PRIMARY_RPC_URL ? "RPC 1 — " : "RPC 2 — ") + reason);
+      }
     }
   }
   throw new Error([...new Set(failures)].join(" / "));
@@ -415,9 +440,9 @@ export default function LoopPayPage() {
 
         if (
           parsedMerchants.length > 0 &&
-          !parsedMerchants.some((m) => m.id.toString() === selectedMerchantId)
+          parsedMerchants[0]
         ) {
-          setSelectedMerchantId(parsedMerchants[0].id.toString());
+          setSelectedMerchantId(prev => parsedMerchants.some(m => m.id.toString() === prev) ? prev : parsedMerchants[0].id.toString());
         }
 
         if (activeAccount && cTuple) {
@@ -444,7 +469,7 @@ export default function LoopPayPage() {
         if (sequence === readSequence.current) setIsLoadingChain(false);
       }
     },
-    [account, contractAddress, refreshWalletInfo, selectedMerchantId]
+    [account, contractAddress, refreshWalletInfo]
   );
 
   useEffect(() => {
@@ -1342,7 +1367,7 @@ export default function LoopPayPage() {
                 LoopPay
               </span>
               <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] font-medium text-zinc-400">
-                Monad • 10143
+                Monad • 10143 • R2
               </span>
             </div>
           </div>
@@ -1661,6 +1686,15 @@ export default function LoopPayPage() {
             {readError && <div className="flex flex-wrap items-center gap-4">
               <button type="button" disabled={isLoadingChain} onClick={() => fetchChainState()}
                 className="rounded-xl bg-white px-4 py-2 text-black">Yeniden dene</button>
+              {isAddress(ENV_CONTRACT_ADDRESS) && contractAddress.toLowerCase() !== ENV_CONTRACT_ADDRESS.toLowerCase() && (
+                <button type="button" disabled={isLoadingChain} className="rounded-xl border p-3"
+                  onClick={() => {
+                    setReadError("");
+                    setManualAddressInput(ENV_CONTRACT_ADDRESS);
+                    setLastReceipt(null);
+                    setContractAddress(ENV_CONTRACT_ADDRESS as Address);
+                  }}>Varsayılan sözleşmeyi kontrol et ({shortAddr(ENV_CONTRACT_ADDRESS as Address)})</button>
+              )}
               <span>Üstteki Değiştir ile mevcut LoopPay sözleşme adresini kontrol edin.</span>
             </div>}
           </section>
