@@ -31,7 +31,6 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Store,
   TrendingUp,
   Utensils,
@@ -1440,24 +1439,44 @@ export default function LoopPayPage() {
           </div>
         )}
 
-        {/* Obsidian Hero + Animated Coalition Circuit */}
-        <section className="obsidian-card rounded-3xl p-6">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-            <div className="max-w-lg space-y-2.5">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Harcadığın Para Yanmaz • Yerel Esnaf Döngüsünde Büyür</span>
+        {/* JACKPOT-FIRST SIMPLIFIED HERO */}
+        <section className="obsidian-card rounded-3xl p-5 sm:p-6">
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+            {/* Left: Live 3/3 Jackpot Vault */}
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 text-[11px] font-bold text-amber-300">
+                <Award className="h-3.5 w-3.5" />
+                <span>3/3 TAM TUR JACKPOT HAVUZU (ON-CHAIN)</span>
               </div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-[26px] sm:leading-tight">
-                Kahvecide Öde, Sinemada İndirimli Kullan, Restoranda Nakit Ödül Kazan.
-              </h1>
-              <p className="text-xs leading-relaxed text-zinc-400">
-                Bağımsız yerel işletmeler aracı uygulamalara %30 komisyon vermek yerine Monad üzerinde ortak likidite kasasında birleşir. Kontrat aynı dükkânda kredi kullanımını kilitler; her ödeme komşu esnafa gerçek müşteri taşır.
+
+              <div className="flex flex-wrap items-baseline gap-3">
+                <span className="font-mono text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                  {formatMon(
+                    customer.userRewardReserve > BigInt(0)
+                      ? customer.userRewardReserve
+                      : protocolStats.reservedJackpotPool
+                  )}{" "}
+                  <span className="text-amber-300">MON</span>
+                </span>
+                <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-300">
+                  Aktif Kredin: {formatMon(customer.creditBalance)} MON
+                </span>
+                {lastLatencyMs !== null && (
+                  <span className="rounded-lg border border-[#836EF9]/30 bg-[#836EF9]/15 px-2.5 py-0.5 font-mono text-xs font-bold text-[#c4b5fd]">
+                    ⚡ {lastLatencyMs} ms
+                  </span>
+                )}
+              </div>
+
+              <p className="max-w-xl text-xs leading-relaxed text-zinc-400">
+                3 farklı esnaftan harca: Jackpot havuzunun <strong className="text-white">%67&apos;si anında cüzdanına nakit</strong>,{" "}
+                <strong className="text-white">%33&apos;ü 3 esnafa bonus</strong> olarak otomatik dağılır.{" "}
+                <span className="text-orange-300">Happy-Hour (%40)</span> açık dükkân Jackpot&apos;u <strong className="text-orange-200">+%60 büyütür!</strong>
               </p>
             </div>
 
-            {/* Clean Animated SVG Loop Circuit */}
-            <div className="relative flex items-center justify-between gap-1.5 rounded-2xl border border-white/[0.08] bg-black/50 px-4 py-4 sm:gap-2.5">
+            {/* Right: Simple 3-Step Visual Circuit */}
+            <div className="relative flex items-center justify-between gap-1.5 rounded-2xl border border-white/[0.08] bg-black/55 px-4 py-3.5 sm:gap-2.5">
               <svg
                 className="pointer-events-none absolute inset-x-8 top-1/2 h-2 -translate-y-1/2 overflow-visible"
                 width="84%"
@@ -1476,16 +1495,16 @@ export default function LoopPayPage() {
                   y1="4"
                   x2="100%"
                   y2="4"
-                  stroke="#836EF9"
+                  stroke="#f59e0b"
                   strokeWidth="2.5"
                   className="animate-flow-beam"
                 />
               </svg>
 
               {[
-                { label: "1. Kahveci", sub: "Kredi Üret", icon: Coffee, idx: 0 },
-                { label: "2. Sinema", sub: "İndirim Al", icon: Film, idx: 1 },
-                { label: "3. Restoran", sub: "Tamamla", icon: Utensils, idx: 2 },
+                { label: "1. Kahveci", icon: Coffee, idx: 0 },
+                { label: "2. Sinema", icon: Film, idx: 1 },
+                { label: "3. Restoran", icon: Utensils, idx: 2 },
               ].map((node) => {
                 const done = Number(customer.currentLoopCount) > node.idx;
                 const isNext = Number(customer.currentLoopCount) === node.idx;
@@ -1502,9 +1521,9 @@ export default function LoopPayPage() {
                         setActiveTab("pos");
                       }
                     }}
-                    className={`relative z-10 flex min-w-[84px] flex-col items-center rounded-2xl border px-3 py-2.5 text-center transition hover:-translate-y-0.5 ${
+                    className={`relative z-10 flex min-w-[78px] flex-col items-center rounded-2xl border px-2.5 py-2 text-center transition hover:-translate-y-0.5 ${
                       done
-                        ? "border-emerald-500/60 bg-emerald-950/80 text-emerald-200"
+                        ? "border-emerald-500/60 bg-emerald-950/85 text-emerald-200"
                         : isNext
                         ? "pulse-violet border-[#836EF9] bg-[#161332] text-white"
                         : "border-white/10 bg-[#0d0e14] text-zinc-400"
@@ -1513,17 +1532,17 @@ export default function LoopPayPage() {
                     <IconComp className="mb-1 h-4 w-4" />
                     <span className="text-[11px] font-bold">{node.label}</span>
                     <span className="text-[9px] opacity-80">
-                      {done ? "✓ Tamam" : node.sub}
+                      {done ? "✓ Tamam" : `Durak ${node.idx + 1}/3`}
                     </span>
                   </button>
                 );
               })}
 
               <div
-                className={`relative z-10 flex min-w-[80px] flex-col items-center rounded-2xl border px-3 py-2.5 text-center ${
+                className={`relative z-10 flex min-w-[78px] flex-col items-center rounded-2xl border px-2.5 py-2 text-center ${
                   Number(customer.currentLoopCount) === 2
                     ? "border-amber-400 bg-amber-950/90 text-amber-200"
-                    : "border-amber-500/30 bg-[#14110b] text-amber-300"
+                    : "border-amber-500/35 bg-[#16120a] text-amber-300"
                 }`}
               >
                 <Award className="mb-1 h-4 w-4 text-amber-400" />
@@ -1534,40 +1553,6 @@ export default function LoopPayPage() {
               </div>
             </div>
           </div>
-
-          {/* 4 Minimalist Metric Pills */}
-          {contractAddress && (
-            <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/[0.07] pt-5 sm:grid-cols-4">
-              <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
-                <p className="text-[11px] font-medium text-zinc-400">Aktif LoopKredin</p>
-                <p className="mt-0.5 font-mono text-lg font-extrabold text-emerald-400">
-                  {formatMon(customer.creditBalance)} MON
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
-                <p className="text-[11px] font-medium text-zinc-400">Toplam Kazancın</p>
-                <p className="mt-0.5 font-mono text-lg font-extrabold text-amber-300">
-                  +{formatMon(customer.totalDiscountSaved + customer.totalCashbackEarned)}{" "}
-                  MON
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
-                <p className="text-[11px] font-medium text-zinc-400">Toplam Esnaf Cirosu</p>
-                <p className="mt-0.5 font-mono text-lg font-extrabold text-white">
-                  {formatMon(protocolStats.totalVolumeSettled)} MON
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
-                <p className="text-[11px] font-medium text-zinc-400">Monad Onay Hızı</p>
-                <p className="mt-0.5 font-mono text-lg font-extrabold text-[#b9adff]">
-                  {lastLatencyMs !== null ? `⚡ ${lastLatencyMs} ms` : "Hazır • <1 sn"}
-                </p>
-              </div>
-            </div>
-          )}
         </section>
 
         {/* Contract Setup Card */}
@@ -1790,13 +1775,45 @@ export default function LoopPayPage() {
                                   </div>
                                 </div>
 
-                                <div className="mt-3 flex items-baseline justify-between border-t border-white/[0.07] pt-2.5">
-                                  <span className="font-mono text-[10px] font-semibold text-[#b9adff]">
-                                    +{formatMon(mintedPreview)} Kredi
-                                  </span>
-                                  <span className="font-mono text-xs font-extrabold text-white">
-                                    {formatMon(m.itemPrice)} MON
-                                  </span>
+                                <div className="mt-3 space-y-2 border-t border-white/[0.07] pt-2.5">
+                                  <div className="flex items-baseline justify-between">
+                                    <span className="font-mono text-[10px] font-semibold text-[#b9adff]">
+                                      +{formatMon(mintedPreview)} Kredi
+                                    </span>
+                                    <span className="font-mono text-xs font-extrabold text-white">
+                                      {formatMon(m.itemPrice)} MON
+                                    </span>
+                                  </div>
+                                  <div
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (busyAction !== `hh-${m.id.toString()}`) {
+                                        handleToggleHappyHour(m);
+                                      }
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter" || e.key === " ") {
+                                        e.stopPropagation();
+                                        handleToggleHappyHour(m);
+                                      }
+                                    }}
+                                    className={`flex items-center justify-between rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
+                                      isHappyHour
+                                        ? "border-orange-400/50 bg-orange-500/20 text-orange-200 hover:bg-orange-500/30"
+                                        : "border-white/10 bg-white/[0.04] text-zinc-400 hover:border-orange-400/40 hover:text-orange-200"
+                                    }`}
+                                  >
+                                    <span>🔥 Boş Saat</span>
+                                    <span className="font-mono">
+                                      {busyAction === `hh-${m.id.toString()}`
+                                        ? "..."
+                                        : isHappyHour
+                                        ? "%40 Aktif"
+                                        : "%40 Aç"}
+                                    </span>
+                                  </div>
                                 </div>
                               </button>
                             );
@@ -1831,9 +1848,7 @@ export default function LoopPayPage() {
                         <div className="mt-3 flex flex-wrap gap-1.5">
                           {[
                             "Kahveden sonra sinemaya gideyim",
-                            "Akşam yemeği için restorana gideyim",
-                            "En kârlı sonraki durağım neresi?",
-                            "Kredimi arkadaşıma paslayayım",
+                            "Jackpot için sıradaki durağım neresi?",
                           ].map((preset) => (
                             <button
                               key={preset}
@@ -1946,46 +1961,6 @@ export default function LoopPayPage() {
                             <span>Sor</span>
                           </button>
                         </form>
-
-                        {/* Merchant Happy-Hour Controls */}
-                        <div className="mt-4 border-t border-white/[0.08] pt-3.5">
-                          <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
-                            <span className="text-[11px] font-extrabold text-orange-300">
-                              🔥 Esnaf Boş Saat (Happy-Hour) Kredi Mıknatısı
-                            </span>
-                            <span className="text-[10px] text-zinc-500">
-                              Dükkân sakinse kredi oranını %40&apos;a çıkarıp müşteri çek
-                            </span>
-                          </div>
-                          <div className="grid gap-2 sm:grid-cols-3">
-                            {merchants.map((m) => {
-                              const boosted = Number(m.poolContributionBps) >= 3500;
-                              const isBusy = busyAction === `hh-${m.id.toString()}`;
-                              return (
-                                <button
-                                  key={`hh-${m.id.toString()}`}
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleToggleHappyHour(m)}
-                                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-[11px] font-bold transition disabled:opacity-50 ${
-                                    boosted
-                                      ? "border-orange-400/60 bg-orange-500/20 text-orange-200 hover:bg-orange-500/30"
-                                      : "border-white/10 bg-white/[0.03] text-zinc-300 hover:border-orange-400/50 hover:text-white"
-                                  }`}
-                                >
-                                  <span className="truncate">{m.category}</span>
-                                  <span className="ml-1 shrink-0 font-mono text-[10px]">
-                                    {isBusy
-                                      ? "..."
-                                      : boosted
-                                      ? "🔥 %40 (Kapat)"
-                                      : "%25 → %40"}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
                       </div>
 
                       {/* Confirmed Blockchain Receipt */}
