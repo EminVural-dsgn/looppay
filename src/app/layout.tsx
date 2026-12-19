@@ -24,9 +24,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr">
+    <html lang="tr" className="dark">
       <body
-        className={`${jakarta.variable} ${jetbrains.variable} antialiased selection:bg-[#6E56CF]/20 selection:text-[#0b0f19]`}
+        className={`${jakarta.variable} ${jetbrains.variable} antialiased selection:bg-[#836EF9]/40 selection:text-white`}
       >
         {children}
       </body>
