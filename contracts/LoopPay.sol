@@ -74,6 +74,7 @@ contract LoopPay {
 
     uint256 public merchantCount;
     uint256 public activityCount;
+    address public coalitionAdmin;
 
     uint256 public reservedCreditPool;
     uint256 public reservedJackpotPool;
@@ -117,6 +118,17 @@ contract LoopPay {
         uint256 amount,
         uint256 sourceMerchantId
     );
+
+    event MerchantPoolRateUpdated(
+        uint256 indexed merchantId,
+        uint256 oldBps,
+        uint256 newBps,
+        address indexed updatedBy
+    );
+
+    constructor() {
+        coalitionAdmin = msg.sender;
+    }
 
     function registerMerchant(
         string calldata name,
@@ -248,6 +260,33 @@ contract LoopPay {
         receiver.lastCreditMerchantId = originId;
 
         emit CreditGifted(msg.sender, friend, amount, originId);
+    }
+
+    /**
+     * @notice Dynamic Happy-Hour / Demand Magnet mechanism:
+     *         When a shop has empty tables/seats, the merchant can boost their `poolContributionBps`
+     *         (e.g. from 25% -> 40%) on-chain so customers earn higher LoopCredit and LoopAI
+     *         automatically routes coalition traffic to their shop!
+     */
+    function updateMerchantPoolRate(
+        uint256 merchantId,
+        uint256 newPoolContributionBps
+    ) external {
+        Merchant storage m = _merchants[merchantId];
+        require(m.id != 0 && m.active, "Esnaf bulunamadi");
+        require(
+            msg.sender == m.wallet || msg.sender == coalitionAdmin,
+            "Sadece isletme sahibi orani guncelleyebilir"
+        );
+        require(
+            newPoolContributionBps >= 500 && newPoolContributionBps <= 5000,
+            "Havuz orani %5 ile %50 arasinda olmalidir"
+        );
+
+        uint256 oldBps = m.poolContributionBps;
+        m.poolContributionBps = newPoolContributionBps;
+
+        emit MerchantPoolRateUpdated(merchantId, oldBps, newPoolContributionBps, msg.sender);
     }
 
     // -------------------------

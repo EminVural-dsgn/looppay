@@ -114,7 +114,7 @@ interface TxFeedback {
 type ActiveTab = "pos" | "network" | "analytics";
 type AiMode = "next" | "budget" | "merchant" | "custom";
 
-const STORAGE_CONTRACT_KEY = "looppay_contract_address_v1";
+const STORAGE_CONTRACT_KEY = "looppay_contract_address_v2";
 
 const EMPTY_CUSTOMER: CustomerLoopData = {
   creditBalance: BigInt(0),
@@ -194,7 +194,6 @@ export default function LoopPayPage() {
   const [txStage, setTxStage] = useState<"idle" | "wallet" | "chain">("idle");
   const [feedback, setFeedback] = useState<TxFeedback | null>(null);
   const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
-  const [lastTxHash, setLastTxHash] = useState<Hex | null>(null);
 
   useEffect(() => {
     if (isAddress(ENV_CONTRACT_ADDRESS)) {
@@ -501,7 +500,6 @@ export default function LoopPayPage() {
       setContractAddress(deployedAddr);
       setManualAddressInput(deployedAddr);
       setLastLatencyMs(elapsed);
-      setLastTxHash(hash);
 
       setFeedback({
         type: "success",
@@ -575,7 +573,6 @@ export default function LoopPayPage() {
       const elapsed = Math.round(performance.now() - t0);
 
       setLastLatencyMs(elapsed);
-      setLastTxHash(hash);
       setSelectedMerchantId("1");
       setFeedback({
         type: "success",
@@ -681,7 +678,6 @@ export default function LoopPayPage() {
       const elapsed = Math.round(performance.now() - t0);
 
       setLastLatencyMs(elapsed);
-      setLastTxHash(hash);
 
       const poolContrib = (m.itemPrice * m.poolContributionBps) / BigInt(10000);
       const mintedCredit = (poolContrib * BigInt(7000)) / BigInt(10000);
@@ -768,7 +764,6 @@ export default function LoopPayPage() {
       const elapsed = Math.round(performance.now() - t0);
 
       setLastLatencyMs(elapsed);
-      setLastTxHash(hash);
       setFeedback({
         type: "success",
         title: "LoopKredi Arkadaşına Işınlandı!",
@@ -823,7 +818,6 @@ export default function LoopPayPage() {
       const elapsed = Math.round(performance.now() - t0);
 
       setLastLatencyMs(elapsed);
-      setLastTxHash(hash);
       setFeedback({
         type: "success",
         title: `"${newMName}" Koalisyon POS Ağına Katıldı!`,
@@ -838,6 +832,74 @@ export default function LoopPayPage() {
       setFeedback({
         type: "error",
         title: "Esnaf kaydı tamamlanamadı",
+        detail: extractRevertReason(err),
+      });
+    } finally {
+      setBusyAction(null);
+      setTxStage("idle");
+    }
+  };
+
+  // Dynamic Happy-Hour Multiplier: merchant boosts pool contribution (e.g. 25% -> 40%) when shop is quiet
+  const handleToggleHappyHour = async (m: OnChainMerchant) => {
+    if (!contractAddress) return;
+    const isCurrentlyBoosted = Number(m.poolContributionBps) >= 3500;
+    const targetBps = isCurrentlyBoosted ? BigInt(2500) : BigInt(4000); // 40% Happy-Hour vs 25% Normal
+
+    try {
+      setBusyAction(`hh-${m.id.toString()}`);
+      setTxStage("wallet");
+      const { client, signer } = await getFastWalletClient();
+
+      setFeedback({
+        type: "info",
+        title: `${m.name} — Happy-Hour Oranı Güncelleniyor`,
+        detail: `Havuz katkı oranı %${(Number(targetBps) / 100).toFixed(
+          0
+        )} olarak ayarlanıyor. MetaMask'tan onaylayın.`,
+      });
+
+      const hash = await client.writeContract({
+        address: contractAddress,
+        abi: LOOP_PAY_ABI,
+        functionName: "updateMerchantPoolRate",
+        args: [m.id, targetBps],
+        account: signer,
+        chain: monadTestnet,
+      });
+
+      setTxStage("chain");
+      const t0 = performance.now();
+      await publicClient.waitForTransactionReceipt({ hash, pollingInterval: 400 });
+      const elapsed = Math.round(performance.now() - t0);
+
+      setLastLatencyMs(elapsed);
+      const newCreditPreview =
+        (((m.itemPrice * targetBps) / BigInt(10000)) * BigInt(7000)) / BigInt(10000);
+
+      setFeedback({
+        type: "success",
+        title: isCurrentlyBoosted
+          ? `${m.name} Normal Orana (%25) Döndü`
+          : `🔥 ${m.name} HAPPY-HOUR Başlattı (%40 Havuz • +${formatMon(
+              newCreditPreview
+            )} MON Kredi)!`,
+        detail: isCurrentlyBoosted
+          ? `Havuz oranı standart %25 seviyesine çekildi (${elapsed} ms).`
+          : `Boş saat mıknatısı aktif! LoopAI artık müşterileri +%60 daha yüksek LoopKredi veren ${m.name} kasasına yönlendiriyor (${elapsed} ms).`,
+        txHash: hash,
+        latencyMs: elapsed,
+      });
+
+      await fetchChainState(contractAddress, signer);
+      if (!isCurrentlyBoosted) {
+        setSelectedMerchantId(m.id.toString());
+        setAiMode("next");
+      }
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        title: "Happy-Hour güncellemesi başarısız",
         detail: extractRevertReason(err),
       });
     } finally {
@@ -885,15 +947,26 @@ export default function LoopPayPage() {
       };
     }
 
-    const unvisitedEligible = merchants.find(
-      (m) =>
-        !visitedSet.has(m.id.toString()) &&
-        (customer.creditBalance === BigInt(0) || customer.lastCreditMerchantId !== m.id)
-    );
-    const anyEligible =
-      unvisitedEligible ||
-      merchants.find((m) => customer.lastCreditMerchantId !== m.id) ||
-      merchants[0];
+    // Sort eligible merchants by highest LoopCredit yield so Happy-Hour shops magnetize customers!
+    const creditYieldOf = (m: OnChainMerchant) =>
+      (m.itemPrice * m.poolContributionBps * BigInt(7000)) / BigInt(100000000);
+
+    const eligibleUnvisitedList = merchants
+      .filter(
+        (m) =>
+          !visitedSet.has(m.id.toString()) &&
+          (customer.creditBalance === BigInt(0) || customer.lastCreditMerchantId !== m.id)
+      )
+      .sort((a, b) => (creditYieldOf(b) > creditYieldOf(a) ? 1 : -1));
+
+    const eligibleAnyList = merchants
+      .filter((m) => customer.lastCreditMerchantId !== m.id)
+      .sort((a, b) => (creditYieldOf(b) > creditYieldOf(a) ? 1 : -1));
+
+    const unvisitedEligible = eligibleUnvisitedList[0];
+    const anyEligible = unvisitedEligible || eligibleAnyList[0] || merchants[0];
+    const isRecommendedHappyHour = Number(anyEligible.poolContributionBps) >= 3500;
+    const recCreditWei = creditYieldOf(anyEligible);
 
     const step = Number(customer.currentLoopCount);
 
@@ -960,30 +1033,54 @@ export default function LoopPayPage() {
       };
     }
 
-    // Default: "next" — Real-time Next Best Action
+    // Default: "next" — Real-time Next Best Action (prioritizes Happy-Hour!)
     if (customer.creditBalance === BigInt(0)) {
       return {
-        headline: `LoopAI Önerisi: Döngüyü ${anyEligible.name} ile Başlatın (Durak 1/3)`,
-        body: `Şu an aktif LoopKrediniz yok. ${anyEligible.name} POS terminalinde ilk ödemenizi yaptığınız salisede diğer dükkânlarda geçerli indirim krediniz basılacak.`,
+        headline: isRecommendedHappyHour
+          ? `🔥 LoopAI Happy-Hour Yakaladı: Döngüyü ${anyEligible.name} ile Başlatın!`
+          : `LoopAI Önerisi: Döngüyü ${anyEligible.name} ile Başlatın (Durak 1/3)`,
+        body: isRecommendedHappyHour
+          ? `${anyEligible.name} şu an boş koltuklarını/masalarını doldurmak için Happy-Hour (%${(
+              Number(anyEligible.poolContributionBps) / 100
+            ).toFixed(0)} havuz) başlattı! Buradan başlarsanız tek seferde +${formatMon(
+              recCreditWei
+            )} MON yüksek LoopKredi kazanırsınız.`
+          : `Şu an aktif LoopKrediniz yok. ${anyEligible.name} POS terminalinde ilk ödemenizi yaptığınız salisede diğer dükkânlarda geçerli +${formatMon(
+              recCreditWei
+            )} MON indirim krediniz basılacak.`,
         recommendedMerchant: anyEligible,
       };
     }
 
     if (step === 2 && !visitedSet.has(anyEligible.id.toString())) {
       return {
-        headline: `🔥 LoopAI Kritik Fırsat: ${anyEligible.name} 3/3 Jackpot'u Tetikliyor!`,
+        headline: `🏆 LoopAI Kritik Fırsat: ${anyEligible.name} 3/3 Jackpot'u Tetikliyor!`,
         body: `2 farklı durağı tamamladınız! Şimdi ${anyEligible.name} kasasında hem ${formatMon(
           customer.creditBalance
-        )} MON kredi indirimi alacak hem de 3/3 Tam Tur Ödül Havuzundan cüzdanınıza anında otomatik MON Nakit Cashback kazanacaksınız!`,
+        )} MON kredi indirimi alacak hem de 3/3 Tam Tur Ödül Havuzundan cüzdanınıza otomatik MON Nakit Cashback + yeni +${formatMon(
+          recCreditWei
+        )} MON kredi kazanacaksınız!`,
         recommendedMerchant: anyEligible,
       };
     }
 
     return {
-      headline: `LoopAI Optimum Sonraki Durak: ${anyEligible.name} (${anyEligible.category})`,
-      body: `${creditOriginMerchant?.name || "Önceki esnaftan"} kazandığınız ${formatMon(
-        customer.creditBalance
-      )} MON kredi burada aktif! ${anyEligible.name} kasasında etiket fiyatından otomatik düşülecek ve bir sonraki esnaf için yeni kredi basılacak.`,
+      headline: isRecommendedHappyHour
+        ? `🔥 LoopAI Happy-Hour Mıknatısı: ${anyEligible.name} +%60 Daha Fazla Kredi Veriyor!`
+        : `LoopAI Optimum Sonraki Durak: ${anyEligible.name} (${anyEligible.category})`,
+      body: isRecommendedHappyHour
+        ? `${anyEligible.name} şu an sakin saatinde olduğu için kredi havuzunu %${(
+            Number(anyEligible.poolContributionBps) / 100
+          ).toFixed(0)}'a yükseltti! Mevcut ${formatMon(
+            customer.creditBalance
+          )} MON indiriminizi burada kullanıp bir sonraki durak için tam +${formatMon(
+            recCreditWei
+          )} MON yüksek LoopKredi kazanın!`
+        : `${creditOriginMerchant?.name || "Önceki esnaftan"} kazandığınız ${formatMon(
+            customer.creditBalance
+          )} MON kredi burada aktif! ${anyEligible.name} kasasında etiket fiyatından otomatik düşülecek ve sonraki esnaf için +${formatMon(
+            recCreditWei
+          )} MON yeni kredi basılacak.`,
       recommendedMerchant: anyEligible,
     };
   }, [
@@ -1513,6 +1610,11 @@ export default function LoopPayPage() {
                             const visitedHere = visitedSet.has(m.id.toString());
                             const isJackpotStop =
                               Number(customer.currentLoopCount) === 2 && !visitedHere;
+                            const isHappyHour = Number(m.poolContributionBps) >= 3500;
+                            const mintedPreview =
+                              (((m.itemPrice * m.poolContributionBps) / BigInt(10000)) *
+                                BigInt(7000)) /
+                              BigInt(10000);
 
                             return (
                               <button
@@ -1534,7 +1636,11 @@ export default function LoopPayPage() {
                                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.06]">
                                       {getCategoryIcon(m.category)}
                                     </div>
-                                    {isJackpotStop ? (
+                                    {isHappyHour ? (
+                                      <span className="rounded-full bg-orange-500/25 px-2 py-0.5 text-[10px] font-extrabold text-orange-300">
+                                        🔥 Happy-Hour %{(Number(m.poolContributionBps) / 100).toFixed(0)}
+                                      </span>
+                                    ) : isJackpotStop ? (
                                       <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-300">
                                         🏆 3/3 Ödül
                                       </span>
@@ -1567,7 +1673,9 @@ export default function LoopPayPage() {
                                 </div>
 
                                 <div className="mt-3 flex items-baseline justify-between border-t border-white/10 pt-2.5">
-                                  <span className="text-[10px] text-zinc-400">Fiyat</span>
+                                  <span className="text-[10px] text-zinc-400">
+                                    Kredi: +{formatMon(mintedPreview)}
+                                  </span>
                                   <span className="font-mono text-xs font-extrabold text-white">
                                     {formatMon(m.itemPrice)} MON
                                   </span>
@@ -1692,6 +1800,46 @@ export default function LoopPayPage() {
                             <span>Sor</span>
                           </button>
                         </form>
+
+                        {/* Merchant Empty-Hour / Happy-Hour Magnet Controls */}
+                        <div className="mt-4 border-t border-white/10 pt-3.5">
+                          <div className="mb-2 flex items-center justify-between">
+                            <span className="text-[11px] font-extrabold text-orange-300">
+                              🔥 Esnaf Boş Saat (Happy-Hour) Kredi Mıknatısı (On-Chain)
+                            </span>
+                            <span className="text-[10px] text-zinc-400">
+                              Dükkan sakinse kredi oranını artırıp müşteri çekin
+                            </span>
+                          </div>
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            {merchants.map((m) => {
+                              const boosted = Number(m.poolContributionBps) >= 3500;
+                              const isBusy = busyAction === `hh-${m.id.toString()}`;
+                              return (
+                                <button
+                                  key={`hh-btn-${m.id.toString()}`}
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleToggleHappyHour(m)}
+                                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-[11px] font-bold transition disabled:opacity-50 ${
+                                    boosted
+                                      ? "border-orange-400/60 bg-orange-500/20 text-orange-200 hover:bg-orange-500/30"
+                                      : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-orange-400/40 hover:text-white"
+                                  }`}
+                                >
+                                  <span className="truncate">{m.category}</span>
+                                  <span className="ml-1 shrink-0 font-mono text-[10px]">
+                                    {isBusy
+                                      ? "..."
+                                      : boosted
+                                      ? "🔥 %40 (Kapat)"
+                                      : "%25 → %40 Aç"}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </div>
 
                       {/* Confirmed Blockchain Receipt Pop-out */}
